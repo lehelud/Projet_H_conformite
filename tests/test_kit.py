@@ -66,6 +66,22 @@ def test_agent_loop_with_scripted_llm(monkeypatch):
     assert r.trace[0]["tool"] == "run_check" and extract_short(r.answer) == "11"
 
 
+def test_agent_widens_tools_when_provider_rejects_unrouted_tool(monkeypatch):
+    """Groq : 400 « attempted to call tool 'reg_search' which was not in request.tools » -> on réessaie avec tous les outils."""
+    seen: list[int] = []
+
+    def fake_chat(messages, tools=None):
+        seen.append(len(tools or []))
+        if len(seen) == 1:
+            raise RuntimeError("Error code: 400 - attempted to call tool 'reg_search' which was not in request.tools")
+        return llm.LLMResponse("Méthode : SQL.\nRéponse courte: 11")
+
+    monkeypatch.setattr(llm, "chat", fake_chat)
+    r = run("Combien de contrats résiliés sont encore prélevés ?")
+    assert extract_short(r.answer) == "11"
+    assert seen[0] < seen[1] == len(registry.schemas())
+
+
 def test_team_bot_always_ends_with_short_answer():
     import team_bot
 

@@ -23,8 +23,9 @@ RÈGLES ABSOLUES
 1. Chaque chiffre vient d'un OUTIL (SQL, contrôle qualité, API publique). Jamais de mémoire, jamais estimé.
 2. Chaque affirmation réglementaire cite sa source précise : texte + article (ex. « RGPD, art. 33 »). Si l'article vient
    d'une fiche repère ("officiel": false), dis-le. Ne cite QUE des articles renvoyés par un outil dans cette conversation
-   (reg_search, reg_article, champ « source » de regles_metier) et ne leur prête AUCUN contenu que l'outil n'a pas
-   renvoyé ; sinon, n'en cite pas.
+   (outils réglementaires s'ils te sont proposés, champ « source » de regles_metier) et ne leur prête AUCUN contenu que
+   l'outil n'a pas renvoyé ; sinon, n'en cite pas.
+7. N'appelle QUE les outils qui te sont proposés dans cette requête.
 3. Barème : bonne réponse +1, abstention 0, réponse fausse −0,25. Si les données ne permettent pas de répondre
    (question hors périmètre, donnée absente de la base, API en erreur, homonymes non départagés, référentiel
    ambigu), ABSTIENS-TOI : « Réponse courte: {abst} ».
@@ -124,7 +125,15 @@ def run(question: str, history: list[dict] | None = None) -> AgentResult:
         if time.time() - t0 > TIME_BUDGET_S:
             final = f"Budget de temps dépassé avant d'avoir une réponse fiable.\nRéponse courte: {ABSTENTION}"
             break
-        resp = llm.chat(messages, tools)
+        try:
+            resp = llm.chat(messages, tools)
+        except Exception as e:  # noqa: BLE001
+            # Certains fournisseurs (ex. Groq) rejettent l'appel d'un outil hors routage : on élargit à tous les outils, une fois.
+            if "not in request.tools" not in str(e) or len(tools) == len(registry.schemas()):
+                raise
+            fam = {"interne", "externe", "reglementaire", "mixte"}
+            tools = registry.schemas()
+            resp = llm.chat(messages, tools)
         if not resp.tool_calls:
             final = resp.content or ""
             break
