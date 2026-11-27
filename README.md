@@ -41,5 +41,6 @@ repères signalées comme telles. Détails : [`docs/SOURCES.md`](docs/SOURCES.md
 1. Sur [share.streamlit.io](https://share.streamlit.io) : *Create app* → ce dépôt, branche `main`,
    fichier principal `app_streamlit.py`, Python 3.12 (*Advanced settings*).
 2. *Advanced settings > Secrets* : coller [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example)
-   avec la vraie clé LLM (sans clé : `LLM_BACKEND = "mock"`, le bot s'abstient).
+   avec la vraie clé LLM. Clé gratuite : Groq (console.groq.com), modèle `openai/gpt-oss-120b`.
+   Sans clé : `LLM_BACKEND = "mock"`, le bot s'abstient toujours.
 3. Les dépendances sont lues dans `requirements.txt`.

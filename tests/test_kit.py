@@ -6,7 +6,7 @@ import os
 os.environ.setdefault("LLM_BACKEND", "mock")
 
 from src import db, llm  # noqa: E402
-from src.agent import extract_short, route, run  # noqa: E402
+from src.agent import extract_short, finalize, route, run  # noqa: E402
 from src.qdd import checks  # noqa: E402
 from src.tools import finess, registry, reglementaire  # noqa: E402
 
@@ -70,3 +70,16 @@ def test_team_bot_always_ends_with_short_answer():
     import team_bot
 
     assert "Réponse courte:" in team_bot.answer("test")
+
+
+def test_short_answer_unicode_spaces_and_markdown():
+    """gpt-oss produit des espaces insécables / du gras : la ligne doit être reconnue, unique et canonique."""
+    for raw in ["Réponse\u00a0courte: 11 contrats, 1400.08 €",
+                "R\u00e9ponse courte\u202f: 11 contrats, 1400.08 €",
+                "Re\u0301ponse courte: 11 contrats, 1400.08 €",
+                "**Réponse courte :** 11 contrats, 1400.08 €"]:
+        out = finalize("Méthode : SQL.\n" + raw)
+        assert out.splitlines()[-1] == "Réponse courte: 11 contrats, 1400.08 €", (raw, out)
+        assert out.count("Réponse courte") == 1
+    assert finalize("pas de ligne").splitlines()[-1] == "Réponse courte: Je ne sais pas"
+    assert extract_short("Réponse courte: 3\nblabla\nRéponse courte: 42") == "42"

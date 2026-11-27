@@ -22,7 +22,9 @@ SYSTEM_PROMPT = """Tu es l'assistant conformité d'une mutuelle santé français
 RÈGLES ABSOLUES
 1. Chaque chiffre vient d'un OUTIL (SQL, contrôle qualité, API publique). Jamais de mémoire, jamais estimé.
 2. Chaque affirmation réglementaire cite sa source précise : texte + article (ex. « RGPD, art. 33 »). Si l'article vient
-   d'une fiche repère ("officiel": false), dis-le.
+   d'une fiche repère ("officiel": false), dis-le. Ne cite QUE des articles renvoyés par un outil dans cette conversation
+   (reg_search, reg_article, champ « source » de regles_metier) et ne leur prête AUCUN contenu que l'outil n'a pas
+   renvoyé ; sinon, n'en cite pas.
 3. Barème : bonne réponse +1, abstention 0, réponse fausse −0,25. Si les données ne permettent pas de répondre
    (question hors périmètre, donnée absente de la base, API en erreur, homonymes non départagés, référentiel
    ambigu), ABSTIENS-TOI : « Réponse courte: {abst} ».
@@ -81,9 +83,28 @@ class AgentResult:
     llm_calls: int = 0
 
 
+_UNI_SPACES = dict.fromkeys(map(ord, "       "), " ")
+_UNI_DASHES = dict.fromkeys(map(ord, "‐‑"), "-")
+# Tolère gras Markdown, espaces insécables (déjà normalisées), espace avant « : » à la française.
+_SHORT_RE = re.compile(r"^[\s>*_#-]*R[ée]ponse\s+courte\s*[*_]*\s*:\s*[*_]*\s*(.+?)\s*[*_]*\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def normalize_text(text: str) -> str:
+    """NFC + espaces/tirets insécables -> ASCII : certains modèles (ex. gpt-oss) en produisent, ce qui casse le format."""
+    return unicodedata.normalize("NFC", text or "").translate(_UNI_SPACES).translate(_UNI_DASHES)
+
+
 def extract_short(text: str) -> str:
-    m = re.findall(r"R[ée]ponse courte\s*:\s*(.+)", text or "")
+    m = _SHORT_RE.findall(normalize_text(text))
     return m[-1].strip() if m else ""
+
+
+def finalize(text: str) -> str:
+    """Garantit UNE seule ligne « Réponse courte: … », en dernière position, au format canonique."""
+    text = normalize_text(text)
+    short = extract_short(text) or ABSTENTION
+    body = _SHORT_RE.sub("", text).rstrip()
+    return f"{body}\nRéponse courte: {short}" if body else f"Réponse courte: {short}"
 
 
 def run(question: str, history: list[dict] | None = None) -> AgentResult:
@@ -116,7 +137,6 @@ def run(question: str, history: list[dict] | None = None) -> AgentResult:
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": out})
     if final is None:
         final = f"Nombre maximal d'étapes atteint sans conclusion fiable.\nRéponse courte: {ABSTENTION}"
-    if not extract_short(final):  # filet de sécurité : le format est obligatoire
-        final = final.rstrip() + f"\nRéponse courte: {ABSTENTION}"
+    final = finalize(final)  # filet de sécurité : une seule ligne « Réponse courte », canonique, en dernier
     u = llm.usage()
     return AgentResult(final, extract_short(final), sorted(fam), trace, round(time.time() - t0, 2), u.total, u.calls)
