@@ -1,46 +1,145 @@
-# Chatbot de conformité mutuelle — pré-kit d'entraînement
+# 🛡️ Chatbot de conformité mutuelle — preuves à l'appui
 
-Hackathon Agentic AI (Groupe VYV × Blent.ai). Objectif : **le chatbot de conformité le plus fiable**, qui répond
-preuves à l'appui en croisant base interne, sources publiques en direct et réglementation.
+[![Démo Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://projethconformite.streamlit.app/)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![Statut](https://img.shields.io/badge/statut-pr%C3%A9--kit%20d'entra%C3%AEnement-orange)
 
-> Pour Claude Code : tout est dans [`CLAUDE.md`](CLAUDE.md) (mission, règles, architecture, commandes, pièges).
-> Commandes dédiées : `/eval`, `/add-question`, `/new-tool`, `/robustesse`, `/migrer-kit-officiel`.
+**▶ Démo en ligne : <https://projethconformite.streamlit.app/>**
 
-## Démarrage rapide
+Un agent conversationnel qui répond aux questions de **conformité d'une mutuelle santé** en croisant trois mondes
+— la base de gestion interne, les registres publics interrogés en direct et les textes réglementaires — et qui
+**justifie chaque réponse** (requête SQL, URL d'API et date, article cité). Quand les preuves manquent, il
+**s'abstient** plutôt que d'inventer.
+
+---
+
+## Contexte
+
+Projet préparé pour le **Hackathon Agentic AI — Groupe VYV × Blent.ai**. Le défi : construire le chatbot de
+conformité **le plus fiable, pas le plus bavard**. Le barème le traduit directement :
+
+| Résultat | Points |
+|---|---|
+| Bonne réponse | **+1** |
+| Abstention (« Je ne sais pas ») | **0** |
+| Réponse fausse | **−0,25** |
+
+La notation (70 % automatique, 30 % jury démo + pitch) se fait sur un **jeu de questions caché** et sur une
+**autre base de données de même schéma** : aucun chiffre, identifiant, seuil ou date ne peut être codé en dur.
+Le jeu caché contient des pièges : homonymes, référentiels pas à jour, questions sans réponse.
+
+> **Statut** : ce dépôt est un **pré-kit d'entraînement**, une réplique construite avant l'événement. Le jour J,
+> l'organisation fournit son kit officiel (modèle LLM imposé, outils de contrôle, jeu de dev) ; nos outils et
+> prompts y sont portés (`/migrer-kit-officiel`).
+
+## Le problème métier
+
+Un responsable conformité de mutuelle doit répondre vite à des questions comme :
+
+| Famille | Exemple | Ce qu'il faut |
+|---|---|---|
+| **Interne** | « Combien de contrats résiliés sont encore prélevés, et pour quel montant ? » | un chiffre exact tiré de la base |
+| **Externe** | « Cet établissement de santé est-il toujours en activité ? Fait-il l'objet d'une procédure collective ? » | FINESS → Sirene → BODACC, en direct |
+| **Réglementaire** | « Quel est le délai de notification d'une violation de données à la CNIL ? » | l'article exact (RGPD art. 33) |
+| **Mixte** | « Combien de sinistres ont été payés à des établissements aujourd'hui fermés ? » | chiffre interne + vérification en ligne + règle applicable |
+
+Les données sont piégées comme dans la vraie vie : NIR à clé invalide ou sexe incohérent, prélèvements après
+résiliation, sinistres sans justificatif *valide*, doublons, FINESS « ouvert » mais Sirene « fermé »,
+entreprises homonymes…
+
+## Ce que fait l'agent
+
+```mermaid
+flowchart LR
+    Q[Question] --> R{Routage<br/>mots-clés}
+    R -->|interne| I[describe_schema · sql_query<br/>run_check 16 contrôles · regles_metier]
+    R -->|externe| E[finess_lookup · sirene_search<br/>bodacc_procedures · gels_avoirs_check<br/>verifier_prestataires par lot]
+    R -->|réglementaire| G[reg_search BM25 · reg_article]
+    I & E & G <--> L[Boucle LLM<br/>src/llm.chat]
+    L --> F[Garde-fous<br/>budget 150 s · nb d'étapes<br/>ligne « Réponse courte » unique]
+    F --> A[Réponse + preuves<br/>Réponse courte: …]
+```
+
+**Principes de fiabilité**
+- **Chaque chiffre vient d'un outil** (SQL en lecture seule, contrôle qualité, API publique) — jamais de la mémoire du modèle.
+- **Chaque affirmation cite sa source** : article précis, ou URL d'API + date d'interrogation. Le prompt interdit de
+  citer un article qu'aucun outil n'a renvoyé.
+- **Abstention plutôt qu'invention** : donnée absente, homonymes non départagés, API en panne → `Réponse courte: Je ne sais pas`.
+- **Robuste à une autre base** : seuils lus dans `regles_metier`, « aujourd'hui » = `meta.date_reference`, aucune valeur en dur.
+- **Sortie normalisée** : la réponse se termine toujours par une seule ligne `Réponse courte: <valeur>` (nombre, liste d'IDs ou phrase).
+
+## L'application Streamlit
+
+<https://projethconformite.streamlit.app/> — trois onglets :
+- **💬 Chat** : posez une question, dépliez les **preuves** (chaque outil appelé, ses arguments, sa sortie, sa durée) ;
+  latence, tokens et nombre d'appels LLM affichés sous chaque réponse.
+- **📊 Évaluation** : passage du jeu de dev (32 questions, 4 familles + pièges) et score au barème.
+- **🗄️ Données** : aperçu de la base interne et des 16 contrôles qualité.
+
+La démo utilise un LLM gratuit compatible OpenAI (**Groq, `openai/gpt-oss-120b`**). Sans clé, l'app tourne en
+**mode mock** : l'interface et les données fonctionnent, le chat s'abstient systématiquement.
+
+## Données : réel ou fictif ?
+
+| Donnée | Nature |
+|---|---|
+| Base interne (assurés, contrats, prélèvements, sinistres, justificatifs, alertes, violations) | **Fictive**, générée (`scripts/generate_internal_db.py`) |
+| Entreprises clientes | **Fictives** (SIREN valides mais commençant par 9) |
+| FINESS — 32 établissements d'Île-de-France | **Réel** (data.gouv, 04/05/2026) ; national via `fetch_public_data.py` |
+| Code de la sécurité sociale — 41 articles | **Réel** (base LEGI) |
+| RGPD, Code monétaire et financier (LCB-FT), Code de la mutualité | Réels après `fetch_public_data.py`, sinon **fiches repères** signalées `officiel: false` |
+| Sirene, BODACC, gels d'avoirs | **Réels, interrogés en direct** (API publiques) |
+
+Provenance et licences : [`docs/SOURCES.md`](docs/SOURCES.md).
+
+## Démarrage local
+
 ```bash
-uv sync                       # ou : pip install -r requirements.txt
-cp .env.example .env          # renseigner le LLM
-python scripts/smoke_test.py --live
-streamlit run app_streamlit.py
-python -m eval.eval_local
+py -3.12 -m venv .venv && .venv/Scripts/activate      # Windows (Linux/macOS : python3.12 -m venv .venv && source .venv/bin/activate)
+pip install -r requirements.txt                        # ou : uv sync
+cp .env.example .env                                   # renseigner LLM_* (sans clé : mode mock)
+python -m pytest -q                                    # tests sans réseau ni LLM
+python scripts/smoke_test.py --live                    # API publiques + LLM + bout en bout
+streamlit run app_streamlit.py                         # interface
+python -m eval.eval_local                              # score au barème sur le jeu de dev
 ```
 
-## Contenu
-```
-team_bot.py                  contrat d'interface : answer(question) -> str   (NE PAS MODIFIER)
-app_streamlit.py             interface (chat + preuves, évaluation, données)
-src/llm.py                   passerelle LLM unique (à remplacer par celle du kit officiel)
-src/agent.py                 routage, prompt, boucle d'outils, garde-fous
-src/qdd/checks.py            16 contrôles qualité (manquants, formats, chronologie, doublons, jointures, métier)
-src/tools/                   FINESS, Sirene, BODACC, gels d'avoirs, corpus réglementaire, registre d'outils
-data/interne/                base FICTIVE (SQLite + CSV + schema.sql)
-data/public/                 FINESS réel (échantillon IDF), textes officiels, fiches repères
-data/enrichi/                corpus réglementaire indexé
-data/dev_set.jsonl           32 questions de dev (4 familles + pièges)
-eval/                        questions + gold calculés, évaluation au barème
-scripts/                     génération de la base, téléchargement des sources publiques, corpus, test de fumée
-docs/                        guide pas à pas, carte des questions, rôles & jalons & pitch, sources
+Test anti-codage en dur sur une base variante :
+```bash
+python scripts/generate_internal_db.py --seed 7 --out data/interne_variante
+python -m eval.eval_local --db data/interne_variante/mutuelle.db
 ```
 
-## Réel ou fictif ?
-Base interne et entreprises clientes : **fictives**. FINESS, Code de la sécurité sociale, Sirene, BODACC, gels
-d'avoirs : **réels**. RGPD, CMF, Code de la mutualité : réels après `scripts/fetch_public_data.py`, sinon fiches
-repères signalées comme telles. Détails : [`docs/SOURCES.md`](docs/SOURCES.md).
+## Déploiement (Streamlit Community Cloud)
 
-## Déploiement Streamlit Community Cloud
-1. Sur [share.streamlit.io](https://share.streamlit.io) : *Create app* → ce dépôt, branche `main`,
-   fichier principal `app_streamlit.py`, Python 3.12 (*Advanced settings*).
-2. *Advanced settings > Secrets* : coller [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example)
-   avec la vraie clé LLM. Clé gratuite : Groq (console.groq.com), modèle `openai/gpt-oss-120b`.
-   Sans clé : `LLM_BACKEND = "mock"`, le bot s'abstient toujours.
-3. Les dépendances sont lues dans `requirements.txt`.
+1. [share.streamlit.io](https://share.streamlit.io) → *Create app* → ce dépôt, branche `main`, fichier `app_streamlit.py`, Python 3.12.
+2. *Settings > Secrets* : coller [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example) avec la vraie clé
+   (clé gratuite : [console.groq.com](https://console.groq.com), modèle `openai/gpt-oss-120b`). Sans clé : `LLM_BACKEND = "mock"`.
+3. Chaque `git push` sur `main` redéploie l'app automatiquement.
+
+## Structure du dépôt
+
+```
+team_bot.py              contrat d'interface du jury : answer(question) -> str   (NE PAS MODIFIER)
+app_streamlit.py         vitrine : chat + preuves, évaluation, données (aucune logique métier)
+src/agent.py             routage, prompt système, boucle d'outils, garde-fous, normalisation de la sortie
+src/llm.py               passerelle LLM unique (OpenAI-compatible / Anthropic / mock)
+src/qdd/checks.py        16 contrôles qualité (formats, chronologie, doublons, jointures, règles métier)
+src/tools/               FINESS, Sirene, BODACC, gels d'avoirs, corpus réglementaire, registre d'outils
+data/interne/            base fictive (SQLite + CSV + schema.sql)
+data/public/             FINESS réel, textes officiels, fiches repères
+data/enrichi/            corpus réglementaire indexé (BM25)
+data/dev_set.jsonl       32 questions de dev
+eval/                    questions + gold calculés par fonction, évaluation au barème
+scripts/                 génération de base, téléchargement des sources, corpus, test de fumée
+docs/                    guide pas à pas, carte des questions, rôles & jalons & pitch, sources
+CLAUDE.md                règles du projet pour Claude Code (/eval, /add-question, /new-tool, /robustesse)
+```
+
+## Limites connues
+
+- Sources publiques interrogées **en direct** : leur disponibilité conditionne les réponses externes (l'agent s'abstient si une API est en panne).
+- Sans `fetch_public_data.py`, RGPD / CMF / Code de la mutualité reposent sur des **paraphrases** signalées comme telles.
+- Le FINESS embarqué est un **échantillon** francilien ; un établissement hors échantillon est traité comme inconnu.
+- La démo publique utilise un modèle gratuit à quotas : latence variable, erreurs 429 possibles en cas d'affluence.
+- Les décisions de conformité (déclaration Tracfin, notification CNIL…) restent sous **supervision humaine**.
