@@ -108,6 +108,38 @@ def finalize(text: str) -> str:
     return f"{body}\nRéponse courte: {short}" if body else f"Réponse courte: {short}"
 
 
+class QuotaLLMEpuise(RuntimeError):
+    """Le fournisseur LLM limite le débit (429) et le budget de temps ne permet plus d'attendre."""
+
+
+def _is_rate_limit(e: Exception) -> bool:
+    s = str(e).lower()
+    return getattr(e, "status_code", None) == 429 or "rate limit" in s or "rate_limit" in s or "error code: 429" in s
+
+
+def _retry_after(e: Exception) -> float | None:
+    try:
+        return float(e.response.headers.get("retry-after"))  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _chat(messages: list[dict], tools: list[dict], t0: float) -> object:
+    """llm.chat avec attente exponentielle sur 429, sans jamais dépasser TIME_BUDGET_S."""
+    attempt = 0
+    while True:
+        try:
+            return llm.chat(messages, tools)
+        except Exception as e:  # noqa: BLE001
+            if not _is_rate_limit(e):
+                raise
+            wait = min(_retry_after(e) or 2.0 * 2**attempt, 30.0)
+            if time.time() - t0 + wait > TIME_BUDGET_S - 5:
+                raise QuotaLLMEpuise(str(e)[:200]) from e
+            time.sleep(wait)
+            attempt += 1
+
+
 def run(question: str, history: list[dict] | None = None) -> AgentResult:
     t0 = time.time()
     llm.reset_usage()
@@ -126,14 +158,20 @@ def run(question: str, history: list[dict] | None = None) -> AgentResult:
             final = f"Budget de temps dépassé avant d'avoir une réponse fiable.\nRéponse courte: {ABSTENTION}"
             break
         try:
-            resp = llm.chat(messages, tools)
-        except Exception as e:  # noqa: BLE001
-            # Certains fournisseurs (ex. Groq) rejettent l'appel d'un outil hors routage : on élargit à tous les outils, une fois.
-            if "not in request.tools" not in str(e) or len(tools) == len(registry.schemas()):
+            try:
+                resp = _chat(messages, tools, t0)
+            except QuotaLLMEpuise:
                 raise
-            fam = {"interne", "externe", "reglementaire", "mixte"}
-            tools = registry.schemas()
-            resp = llm.chat(messages, tools)
+            except Exception as e:  # noqa: BLE001
+                # Certains fournisseurs (ex. Groq) rejettent l'appel d'un outil hors routage : on élargit à tous les outils, une fois.
+                if "not in request.tools" not in str(e) or len(tools) == len(registry.schemas()):
+                    raise
+                fam = {"interne", "externe", "reglementaire", "mixte"}
+                tools = registry.schemas()
+                resp = _chat(messages, tools, t0)
+        except QuotaLLMEpuise:
+            final = f"Quota du fournisseur LLM atteint (limite de débit) : pas de réponse fiable.\nRéponse courte: {ABSTENTION}"
+            break
         if not resp.tool_calls:
             final = resp.content or ""
             break

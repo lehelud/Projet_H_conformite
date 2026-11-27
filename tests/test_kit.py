@@ -82,6 +82,41 @@ def test_agent_widens_tools_when_provider_rejects_unrouted_tool(monkeypatch):
     assert seen[0] < seen[1] == len(registry.schemas())
 
 
+class _Fake429(Exception):
+    status_code = 429
+
+
+def test_agent_waits_on_rate_limit_then_answers(monkeypatch):
+    from src import agent
+
+    calls = iter([_Fake429("Rate limit reached"), llm.LLMResponse("Méthode : SQL.\nRéponse courte: 11")])
+
+    def fake_chat(messages, tools=None):
+        x = next(calls)
+        if isinstance(x, Exception):
+            raise x
+        return x
+
+    slept: list[float] = []
+    monkeypatch.setattr(llm, "chat", fake_chat)
+    monkeypatch.setattr(agent.time, "sleep", slept.append)
+    assert extract_short(run("Combien de contrats résiliés sont encore prélevés ?").answer) == "11"
+    assert slept == [2.0]
+
+
+def test_agent_abstains_when_rate_limit_outlasts_budget(monkeypatch):
+    from src import agent
+
+    def always_429(messages, tools=None):
+        raise _Fake429("Rate limit reached")
+
+    monkeypatch.setattr(llm, "chat", always_429)
+    monkeypatch.setattr(agent.time, "sleep", lambda s: None)
+    monkeypatch.setattr(agent, "TIME_BUDGET_S", 6)
+    r = run("Combien de contrats résiliés sont encore prélevés ?")
+    assert "Quota" in r.answer and r.short == "Je ne sais pas"
+
+
 def test_team_bot_always_ends_with_short_answer():
     import team_bot
 

@@ -95,12 +95,17 @@ with tab_eval:
     df_q = pd.DataFrame([{k: q[k] for k in ("id", "famille", "type", "question")} | {"gold": str(q["gold"])[:80]} for q in qs])
     sel = st.multiselect("Questions à lancer", df_q["id"].tolist(), default=[i for i in df_q["id"] if i.startswith(("int_0", "reg_"))][:6])
     st.dataframe(df_q, width="stretch", hide_index=True, height=250)
+    st.caption("Avec un LLM gratuit (quotas par minute), lancez quelques questions à la fois : "
+               "en cas de limite de débit, l'agent attend puis s'abstient si son budget de temps est épuisé.")
     if st.button("▶️ Lancer l'évaluation", type="primary"):
         res, bar = [], st.progress(0.0)
         for i, q in enumerate([q for q in qs if q["id"] in sel]):
-            r = run(q["question"])
-            res.append({"id": q["id"], "type": q["type"], "score": score(q, r.short, r.answer), "réponse courte": r.short,
-                        "gold": str(q["gold"])[:60], "latence_s": r.latency_s, "tokens": r.tokens})
+            try:
+                r = run(q["question"])
+                row = {"score": score(q, r.short, r.answer), "réponse courte": r.short, "latence_s": r.latency_s, "tokens": r.tokens}
+            except Exception as e:  # noqa: BLE001 — une erreur ne doit pas interrompre toute l'évaluation
+                row = {"score": 0.0, "réponse courte": f"ERREUR {type(e).__name__}", "latence_s": None, "tokens": 0}
+            res.append({"id": q["id"], "type": q["type"], **row, "gold": str(q["gold"])[:60]})
             bar.progress((i + 1) / len(sel))
         df = pd.DataFrame(res)
         noted = df.dropna(subset=["score"])
