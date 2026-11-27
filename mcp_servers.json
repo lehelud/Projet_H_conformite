@@ -1,0 +1,10 @@
+{
+  "_comment": "Serveurs MCP utilisables par Claude Code pendant le DÉVELOPPEMENT (explorer data.gouv, tester des jeux de données). Le bot noté, lui, appelle les API via src/tools/public_apis.py. URL à confirmer au jalon H+1:00.",
+  "mcpServers": {
+    "datagouv": {
+      "type": "http",
+      "url": "https://mcp.data.gouv.fr/mcp",
+      "_usage": "search_datasets, list_dataset_resources, query_resource_data (Tabular API) — ex. Annuaire Santé, FINESS régionaux"
+    }
+  }
+}

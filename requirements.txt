@@ -1,0 +1,13 @@
+# Variante pip (RHODS / JupyterLab sans uv, ou index PyPI interne) :
+#   pip install -r requirements.txt                       # PyPI public
+#   pip install -r requirements.txt -i https://<index-pypi-interne>/simple
+# Source de vérité : pyproject.toml (uv add / uv sync). Régénérer avec : uv export --no-hashes > requirements.txt
+httpx>=0.27
+openai>=1.40
+anthropic>=0.40
+python-dotenv>=1.0
+pyyaml>=6.0
+pandas>=2.2
+polars>=1.0
+streamlit>=1.38
+pytest>=8

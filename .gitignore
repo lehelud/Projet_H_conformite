@@ -1,0 +1,12 @@
+.env
+__pycache__/
+.venv/
+data/cache/
+eval/reports/
+data/interne_variante*/
+data/public/finess/finess_national.csv
+*.parquet
+.streamlit/secrets.toml
+.claude/settings.local.json
+.pytest_cache/
+.ruff_cache/

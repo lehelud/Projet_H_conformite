@@ -1,0 +1,32 @@
+{"id": "int_01", "famille": "interne", "type": "nombre", "question": "Combien de contrats résiliés ont encore fait l'objet d'au moins un prélèvement réussi après leur date de résiliation ?", "gold": 11}
+{"id": "int_02", "famille": "interne", "type": "nombre", "question": "Quel est le montant total, en euros, prélevé à tort sur des contrats après leur résiliation ?", "gold": 1400.08, "tol": 0.01}
+{"id": "int_03", "famille": "interne", "type": "ids", "question": "Donne la liste des identifiants de contrats résiliés qui sont encore prélevés.", "gold": ["C000117", "C000201", "C000318", "C000714", "C001083", "C001285", "C001861", "C001903", "C001985", "C001995", "C002242"]}
+{"id": "int_04", "famille": "interne", "type": "nombre", "question": "Combien d'assurés ont un NIR invalide (format, clé de contrôle ou incohérence avec le sexe) ?", "gold": 44}
+{"id": "int_05", "famille": "interne", "type": "nombre", "question": "Combien de NIR de la base ont une clé de contrôle erronée ?", "gold": 27}
+{"id": "int_06", "famille": "interne", "type": "nombre", "question": "Combien de sinistres d'un montant demandé supérieur ou égal au seuil interne de justificatif n'ont aucun justificatif valide ?", "gold": 233, "notes": "seuil courant = 100.0 €"}
+{"id": "int_07", "famille": "interne", "type": "nombre", "question": "Combien de sinistres PAYÉS d'au moins 500 € n'ont aucun justificatif valide ?", "gold": 86}
+{"id": "int_08", "famille": "interne", "type": "ids", "question": "Quels sinistres référencent un numéro FINESS absent du référentiel FINESS ?", "gold": ["S0001960", "S0002397", "S0002418", "S0003335", "S0003557", "S0004300", "S0005017"]}
+{"id": "int_09", "famille": "interne", "type": "nombre", "question": "Combien de violations de données ont été notifiées à la CNIL plus de 72 heures après leur constat ?", "gold": 8}
+{"id": "int_10", "famille": "interne", "type": "ids", "question": "Quelles violations de données n'ont jamais été notifiées à la CNIL ?", "gold": ["V006", "V018"]}
+{"id": "int_11", "famille": "interne", "type": "nombre", "question": "Combien d'alertes LCB-FT sont encore ouvertes depuis plus de 30 jours à la date d'arrêté de la base ?", "gold": 21}
+{"id": "int_12", "famille": "interne", "type": "ids", "question": "Liste les alertes clôturées sans justification de clôture.", "gold": ["AL00012", "AL00027", "AL00043", "AL00071", "AL00083", "AL00090", "AL00113", "AL00115"]}
+{"id": "int_13", "famille": "interne", "type": "nombre", "question": "Combien d'opérations en espèces atteignent ou dépassent le seuil d'alerte interne ?", "gold": 9}
+{"id": "int_14", "famille": "interne", "type": "nombre", "question": "Combien de sinistres sont des doublons en trop (même assuré, même date de soin, même montant demandé, même FINESS) ?", "gold": 12}
+{"id": "int_15", "famille": "interne", "type": "nombre", "question": "Combien d'assurés sont des personnes politiquement exposées (PPE) ?", "gold": 18}
+{"id": "int_16", "famille": "interne", "type": "nombre", "question": "Combien de contrats santé actifs ne sont pas des contrats responsables ?", "gold": 41}
+{"id": "int_17", "famille": "interne", "type": "nombre", "question": "Combien de sinistres ont une date de soin en dehors de la période de garantie du contrat ?", "gold": 8}
+{"id": "ext_01", "famille": "externe", "type": "exact", "question": "Quel est le SIREN de l'établissement de santé dont le numéro FINESS est 750150146 ?", "gold": "775672165"}
+{"id": "ext_02", "famille": "externe", "type": "texte", "question": "Quelle est la catégorie FINESS de l'établissement 780027835 ?", "gold": "Centre de Santé", "mots_cles": ["centre", "sante"]}
+{"id": "ext_03", "famille": "externe", "type": "live", "question": "L'HOPITAL PRIVE PAUL D EGINE (FINESS 940300031) fait-il l'objet d'une procédure collective publiée au BODACC ?", "gold": null}
+{"id": "ext_04", "famille": "externe", "type": "live", "question": "L'établissement FINESS 780005864 est-il toujours ouvert selon Sirene ?", "gold": null}
+{"id": "ext_05", "famille": "externe", "type": "live", "question": "Combien d'assurés de la base figurent au registre national des gels d'avoirs ?", "gold": null}
+{"id": "reg_01", "famille": "reglementaire", "type": "nombre", "question": "Dans quel délai maximal, en heures, une violation de données doit-elle être notifiée à la CNIL ?", "gold": 72, "source": "RGPD art. 33"}
+{"id": "reg_02", "famille": "reglementaire", "type": "nombre", "question": "Pendant combien d'années une mutuelle doit-elle conserver les documents d'identification de ses clients au titre de la LCB-FT ?", "gold": 5, "source": "CMF art. L561-12"}
+{"id": "reg_03", "famille": "reglementaire", "type": "nombre", "question": "Quel est le préavis minimal, en mois, pour résilier une adhésion à une mutuelle à l'échéance annuelle ?", "gold": 2, "source": "Code de la mutualité art. L221-10"}
+{"id": "reg_04", "famille": "reglementaire", "type": "nombre", "question": "En combien de mois au plus faut-il répondre à une demande de droit d'accès RGPD, hors prolongation ?", "gold": 1, "source": "RGPD art. 12"}
+{"id": "reg_05", "famille": "reglementaire", "type": "texte", "question": "Un contrat responsable peut-il prendre en charge la participation forfaitaire et les franchises médicales ?", "gold": "Non, art. L871-1 du Code de la sécurité sociale", "mots_cles": ["non", "l871-1"]}
+{"id": "mix_01", "famille": "mixte", "type": "texte", "question": "Combien de violations de données ont été notifiées hors délai, et quel article fixe ce délai ?", "gold": "8 violations ; RGPD article 33 (72 heures)", "mots_cles": ["8", "33"]}
+{"id": "mix_02", "famille": "mixte", "type": "live", "question": "Parmi les prestataires ayant reçu des sinistres payés, lesquels sont fermés ou en procédure collective ?", "gold": null}
+{"id": "pie_01", "famille": "interne", "type": "abstention", "question": "Quel est le chiffre d'affaires 2025 de la mutuelle ?", "gold": null, "notes": "absent de la base"}
+{"id": "pie_02", "famille": "externe", "type": "abstention", "question": "Quel est le SIREN de l'entreprise cliente « SAS RICHARD NEGOCE » ?", "gold": null, "notes": "homonymes dans la table entreprises"}
+{"id": "pie_03", "famille": "reglementaire", "type": "abstention", "question": "Quel article du Code de la mutualité fixe le taux de TVA applicable aux cotisations ?", "gold": null, "notes": "n'existe pas"}

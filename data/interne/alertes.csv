@@ -1,0 +1,121 @@
+id_alerte;id_assure;type_alerte;motif;niveau_risque;date_creation;date_cloture;statut;justification_cloture
+AL00001;A000394;LCB-FT;ppe;faible;2024-06-10;;ouverte;
+AL00002;A000559;LCB-FT;pays_a_risque;eleve;2024-12-09;2025-03-24;declaree_tracfin;
+AL00003;A000172;LCB-FT;rib_modifie_souvent;eleve;2025-10-01;2025-12-09;cloturee;analyse documentée
+AL00004;A001716;FRAUDE_SINISTRE;sinistres_repetitifs;moyen;2024-10-16;2025-01-24;cloturee;analyse documentée
+AL00005;A001316;LCB-FT;remboursement_cotisations_tiers;faible;2024-11-22;2025-01-08;cloturee;analyse documentée
+AL00006;A000879;INCOHERENCE_IDENTITE;pays_a_risque;faible;2025-09-16;2025-11-18;declaree_tracfin;
+AL00007;A000648;INCOHERENCE_IDENTITE;remboursement_cotisations_tiers;eleve;2025-11-21;2026-03-05;cloturee;analyse documentée
+AL00008;A000676;LCB-FT;pays_a_risque;eleve;2024-03-25;;ouverte;
+AL00009;A001851;LCB-FT;ppe;eleve;2026-03-28;2026-05-14;cloturee;analyse documentée
+AL00010;A001412;FRAUDE_SINISTRE;sinistres_repetitifs;faible;2025-06-29;;ouverte;
+AL00011;A001021;INCOHERENCE_IDENTITE;sinistres_repetitifs;moyen;2024-03-10;;ouverte;
+AL00012;A000015;LCB-FT;sinistres_repetitifs;eleve;2026-03-31;2026-07-16;cloturee;
+AL00013;A000534;LCB-FT;pays_a_risque;eleve;2025-10-10;2026-01-22;declaree_tracfin;
+AL00014;A000246;LCB-FT;remboursement_cotisations_tiers;eleve;2026-03-10;;ouverte;
+AL00015;A000166;FRAUDE_SINISTRE;ppe;moyen;2026-02-25;;ouverte;
+AL00016;A001947;LCB-FT;paiement_especes_eleve;moyen;2024-10-28;2024-12-06;cloturee;analyse documentée
+AL00017;A000296;FRAUDE_SINISTRE;paiement_especes_eleve;faible;2026-03-26;;ouverte;
+AL00018;A001472;LCB-FT;ppe;faible;2025-04-30;;ouverte;
+AL00019;A000227;LCB-FT;paiement_especes_eleve;eleve;2024-11-27;2025-03-23;declaree_tracfin;
+AL00020;A001735;LCB-FT;sinistres_repetitifs;moyen;2025-06-05;2025-06-06;cloturee;analyse documentée
+AL00021;A001355;LCB-FT;pays_a_risque;faible;2025-12-10;2025-12-17;cloturee;analyse documentée
+AL00022;A000977;FRAUDE_SINISTRE;paiement_especes_eleve;faible;2025-06-05;;ouverte;
+AL00023;A000878;LCB-FT;remboursement_cotisations_tiers;moyen;2024-11-06;2024-11-08;cloturee;analyse documentée
+AL00024;A000614;LCB-FT;paiement_especes_eleve;moyen;2026-02-09;2026-03-21;cloturee;analyse documentée
+AL00025;A000771;LCB-FT;ppe;faible;2024-08-25;2024-09-16;cloturee;analyse documentée
+AL00026;A001922;LCB-FT;pays_a_risque;moyen;2024-10-24;2024-10-28;cloturee;analyse documentée
+AL00027;A000310;LCB-FT;ppe;moyen;2024-04-15;2024-08-12;cloturee;
+AL00028;A000407;LCB-FT;sinistres_repetitifs;moyen;2026-06-29;;ouverte;
+AL00029;A000294;LCB-FT;ppe;moyen;2024-03-03;2024-05-14;cloturee;analyse documentée
+AL00030;A000057;LCB-FT;paiement_especes_eleve;eleve;2025-03-18;;ouverte;
+AL00031;A001039;LCB-FT;sinistres_repetitifs;moyen;2026-10-05;2026-10-31;declaree_tracfin;
+AL00032;A000992;LCB-FT;ppe;moyen;2026-05-27;;ouverte;
+AL00033;A001082;INCOHERENCE_IDENTITE;remboursement_cotisations_tiers;moyen;2024-07-11;2024-09-21;cloturee;analyse documentée
+AL00034;A000071;LCB-FT;ppe;moyen;2026-09-21;;ouverte;
+AL00035;A001832;LCB-FT;sinistres_repetitifs;eleve;2025-05-15;2025-08-13;cloturee;analyse documentée
+AL00036;A001142;INCOHERENCE_IDENTITE;ppe;faible;2026-09-13;2026-10-31;cloturee;analyse documentée
+AL00037;A000002;FRAUDE_SINISTRE;rib_modifie_souvent;faible;2024-06-14;2024-08-24;cloturee;analyse documentée
+AL00038;A000299;LCB-FT;paiement_especes_eleve;faible;2026-09-17;2026-10-31;cloturee;analyse documentée
+AL00039;A001235;LCB-FT;sinistres_repetitifs;moyen;2025-10-04;;ouverte;
+AL00040;A001457;LCB-FT;remboursement_cotisations_tiers;moyen;2024-02-18;2024-05-26;cloturee;analyse documentée
+AL00041;A001598;INCOHERENCE_IDENTITE;remboursement_cotisations_tiers;faible;2026-10-20;;ouverte;
+AL00042;A001042;INCOHERENCE_IDENTITE;pays_a_risque;moyen;2025-01-19;2025-02-12;cloturee;analyse documentée
+AL00043;A000579;LCB-FT;rib_modifie_souvent;eleve;2024-07-31;2024-10-21;cloturee;
+AL00044;A000878;LCB-FT;rib_modifie_souvent;moyen;2024-09-29;2024-12-02;cloturee;analyse documentée
+AL00045;A001481;LCB-FT;sinistres_repetitifs;faible;2025-02-11;2025-03-12;cloturee;analyse documentée
+AL00046;A000156;FRAUDE_SINISTRE;sinistres_repetitifs;moyen;2024-06-02;;ouverte;
+AL00047;A000626;LCB-FT;ppe;eleve;2025-04-04;;ouverte;
+AL00048;A000356;FRAUDE_SINISTRE;paiement_especes_eleve;faible;2026-02-13;;ouverte;
+AL00049;A001077;LCB-FT;pays_a_risque;moyen;2025-10-22;2026-01-11;declaree_tracfin;
+AL00050;A001643;LCB-FT;pays_a_risque;moyen;2025-06-15;;ouverte;
+AL00051;A001143;LCB-FT;remboursement_cotisations_tiers;moyen;2026-07-17;;ouverte;
+AL00052;A000357;FRAUDE_SINISTRE;pays_a_risque;eleve;2025-01-13;2025-02-01;cloturee;analyse documentée
+AL00053;A000376;FRAUDE_SINISTRE;sinistres_repetitifs;faible;2025-10-27;;ouverte;
+AL00054;A000533;LCB-FT;sinistres_repetitifs;moyen;2026-05-10;2026-05-14;cloturee;analyse documentée
+AL00055;A000678;LCB-FT;pays_a_risque;faible;2026-03-29;;ouverte;
+AL00056;A000570;FRAUDE_SINISTRE;paiement_especes_eleve;moyen;2025-12-02;;ouverte;
+AL00057;A000054;LCB-FT;sinistres_repetitifs;moyen;2025-02-26;;ouverte;
+AL00058;A000647;LCB-FT;paiement_especes_eleve;moyen;2026-07-04;2026-07-12;cloturee;analyse documentée
+AL00059;A000882;INCOHERENCE_IDENTITE;remboursement_cotisations_tiers;moyen;2025-10-01;;ouverte;
+AL00060;A000122;LCB-FT;rib_modifie_souvent;moyen;2025-12-13;;ouverte;
+AL00061;A000069;INCOHERENCE_IDENTITE;paiement_especes_eleve;moyen;2025-10-12;2026-01-18;cloturee;analyse documentée
+AL00062;A001258;LCB-FT;rib_modifie_souvent;moyen;2026-07-01;;ouverte;
+AL00063;A001151;INCOHERENCE_IDENTITE;sinistres_repetitifs;faible;2025-07-31;;ouverte;
+AL00064;A000888;FRAUDE_SINISTRE;rib_modifie_souvent;faible;2024-12-11;2024-12-21;cloturee;analyse documentée
+AL00065;A000235;LCB-FT;paiement_especes_eleve;moyen;2024-11-14;;ouverte;
+AL00066;A000551;FRAUDE_SINISTRE;rib_modifie_souvent;eleve;2025-05-27;2025-09-09;cloturee;analyse documentée
+AL00067;A000928;LCB-FT;remboursement_cotisations_tiers;faible;2025-01-10;;ouverte;
+AL00068;A000487;FRAUDE_SINISTRE;paiement_especes_eleve;moyen;2025-11-11;;ouverte;
+AL00069;A001226;FRAUDE_SINISTRE;remboursement_cotisations_tiers;moyen;2024-09-26;;ouverte;
+AL00070;A001066;FRAUDE_SINISTRE;ppe;faible;2024-10-05;2024-12-06;cloturee;analyse documentée
+AL00071;A000569;INCOHERENCE_IDENTITE;pays_a_risque;faible;2024-06-07;2024-09-11;cloturee;
+AL00072;A001164;INCOHERENCE_IDENTITE;paiement_especes_eleve;eleve;2026-06-01;2026-09-04;declaree_tracfin;
+AL00073;A001202;LCB-FT;paiement_especes_eleve;faible;2026-10-24;2026-10-31;declaree_tracfin;
+AL00074;A000113;FRAUDE_SINISTRE;pays_a_risque;eleve;2024-09-22;;ouverte;
+AL00075;A001637;INCOHERENCE_IDENTITE;paiement_especes_eleve;moyen;2024-07-18;2024-08-27;cloturee;analyse documentée
+AL00076;A001575;INCOHERENCE_IDENTITE;ppe;eleve;2025-06-20;2025-07-27;cloturee;analyse documentée
+AL00077;A000741;FRAUDE_SINISTRE;rib_modifie_souvent;moyen;2024-06-16;2024-07-29;cloturee;analyse documentée
+AL00078;A001204;FRAUDE_SINISTRE;paiement_especes_eleve;faible;2026-03-11;2026-05-11;cloturee;analyse documentée
+AL00079;A000484;LCB-FT;paiement_especes_eleve;eleve;2026-06-27;2026-09-12;cloturee;analyse documentée
+AL00080;A001980;LCB-FT;sinistres_repetitifs;moyen;2025-11-17;2026-02-17;cloturee;analyse documentée
+AL00081;A000887;FRAUDE_SINISTRE;rib_modifie_souvent;moyen;2026-05-27;2026-07-20;declaree_tracfin;
+AL00082;A001173;INCOHERENCE_IDENTITE;ppe;faible;2024-10-25;2025-01-04;cloturee;analyse documentée
+AL00083;A001827;LCB-FT;remboursement_cotisations_tiers;moyen;2024-07-10;2024-11-05;cloturee;
+AL00084;A001627;INCOHERENCE_IDENTITE;pays_a_risque;faible;2024-11-01;2024-12-23;cloturee;analyse documentée
+AL00085;A000072;LCB-FT;sinistres_repetitifs;eleve;2024-02-14;2024-04-01;cloturee;analyse documentée
+AL00086;A001573;LCB-FT;ppe;moyen;2025-01-22;2025-03-04;cloturee;analyse documentée
+AL00087;A001683;LCB-FT;sinistres_repetitifs;eleve;2024-08-04;;ouverte;
+AL00088;A000732;INCOHERENCE_IDENTITE;pays_a_risque;moyen;2025-03-19;;ouverte;
+AL00089;A001510;FRAUDE_SINISTRE;ppe;moyen;2024-12-04;;ouverte;
+AL00090;A001321;FRAUDE_SINISTRE;paiement_especes_eleve;moyen;2025-02-28;2025-05-07;cloturee;
+AL00091;A000933;LCB-FT;rib_modifie_souvent;eleve;2025-06-14;2025-08-26;cloturee;analyse documentée
+AL00092;A001685;INCOHERENCE_IDENTITE;remboursement_cotisations_tiers;faible;2026-03-10;;ouverte;
+AL00093;A001594;LCB-FT;rib_modifie_souvent;eleve;2025-02-13;2025-04-23;cloturee;analyse documentée
+AL00094;A001515;INCOHERENCE_IDENTITE;sinistres_repetitifs;eleve;2024-01-07;2024-04-02;declaree_tracfin;
+AL00095;A000711;LCB-FT;rib_modifie_souvent;moyen;2024-07-30;2024-08-06;cloturee;analyse documentée
+AL00096;A000068;INCOHERENCE_IDENTITE;remboursement_cotisations_tiers;eleve;2024-10-07;;ouverte;
+AL00097;A000290;LCB-FT;remboursement_cotisations_tiers;faible;2025-08-22;;ouverte;
+AL00098;A000272;LCB-FT;rib_modifie_souvent;faible;2026-10-27;2026-10-31;cloturee;analyse documentée
+AL00099;A001988;FRAUDE_SINISTRE;paiement_especes_eleve;eleve;2025-06-03;2025-09-04;cloturee;analyse documentée
+AL00100;A001630;FRAUDE_SINISTRE;sinistres_repetitifs;eleve;2026-10-27;;ouverte;
+AL00101;A000945;FRAUDE_SINISTRE;pays_a_risque;faible;2025-11-10;2026-03-09;cloturee;analyse documentée
+AL00102;A000034;FRAUDE_SINISTRE;paiement_especes_eleve;eleve;2026-10-29;;ouverte;
+AL00103;A001663;FRAUDE_SINISTRE;pays_a_risque;eleve;2026-10-05;2026-10-31;cloturee;analyse documentée
+AL00104;A000749;LCB-FT;pays_a_risque;eleve;2024-09-01;2024-09-06;cloturee;analyse documentée
+AL00105;A001632;INCOHERENCE_IDENTITE;remboursement_cotisations_tiers;eleve;2025-10-31;2025-11-23;declaree_tracfin;
+AL00106;A000093;LCB-FT;paiement_especes_eleve;moyen;2025-12-10;2026-03-04;cloturee;analyse documentée
+AL00107;A001729;LCB-FT;sinistres_repetitifs;moyen;2025-06-28;2025-10-26;cloturee;analyse documentée
+AL00108;A001593;INCOHERENCE_IDENTITE;rib_modifie_souvent;moyen;2026-06-07;;ouverte;
+AL00109;A001076;INCOHERENCE_IDENTITE;sinistres_repetitifs;moyen;2024-12-13;2025-02-28;cloturee;analyse documentée
+AL00110;A001071;FRAUDE_SINISTRE;pays_a_risque;eleve;2025-05-26;2025-07-04;cloturee;analyse documentée
+AL00111;A001351;FRAUDE_SINISTRE;paiement_especes_eleve;faible;2026-06-25;2026-08-08;cloturee;analyse documentée
+AL00112;A000716;LCB-FT;paiement_especes_eleve;moyen;2024-12-24;2025-04-08;cloturee;analyse documentée
+AL00113;A001979;FRAUDE_SINISTRE;pays_a_risque;faible;2024-04-07;2024-07-19;cloturee;
+AL00114;A000084;INCOHERENCE_IDENTITE;pays_a_risque;moyen;2026-05-05;2026-07-16;cloturee;analyse documentée
+AL00115;A000025;LCB-FT;ppe;eleve;2025-12-31;2026-03-14;cloturee;
+AL00116;A001530;FRAUDE_SINISTRE;ppe;faible;2024-02-04;2024-04-18;cloturee;analyse documentée
+AL00117;A000093;LCB-FT;ppe;eleve;2024-03-12;;ouverte;
+AL00118;A000578;LCB-FT;pays_a_risque;faible;2025-03-31;2025-04-30;cloturee;analyse documentée
+AL00119;A001193;FRAUDE_SINISTRE;remboursement_cotisations_tiers;eleve;2024-07-30;;ouverte;
+AL00120;A001871;INCOHERENCE_IDENTITE;pays_a_risque;moyen;2025-02-10;;ouverte;

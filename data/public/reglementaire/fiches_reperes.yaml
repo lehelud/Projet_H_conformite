@@ -1,0 +1,166 @@
+# FICHES REPÈRES — paraphrases rédigées pour l'entraînement, PAS des textes officiels.
+# Elles servent à (1) router les questions vers le bon article, (2) avoir un filet de sécurité hors ligne.
+# Elles sont indexées avec "officiel: false". Dès que scripts/fetch_public_data.py a tourné, le bot doit
+# citer le TEXTE OFFICIEL (rgpd.jsonl, code_mutualite.jsonl, code_monetaire_financier_lcbft.jsonl).
+# Le DS réglementaire doit vérifier chaque fiche contre le texte officiel au jalon H+1:00
+# (champ a_verifier: true = numéro ou détail non revérifié).
+
+- code: RGPD
+  num: "5"
+  titre: Principes relatifs au traitement
+  texte: >-
+    Les données personnelles sont traitées de manière licite, loyale et transparente ; collectées pour des
+    finalités déterminées, explicites et légitimes ; adéquates, pertinentes et limitées au nécessaire
+    (minimisation) ; exactes ; conservées pour une durée limitée ; traitées de façon à garantir leur sécurité.
+    Le responsable de traitement doit pouvoir démontrer le respect de ces principes (responsabilité).
+- code: RGPD
+  num: "6"
+  titre: Licéité du traitement
+  texte: >-
+    Six bases légales possibles : consentement, exécution d'un contrat, obligation légale, sauvegarde des
+    intérêts vitaux, mission d'intérêt public, intérêts légitimes.
+- code: RGPD
+  num: "9"
+  titre: Catégories particulières de données
+  texte: >-
+    Les données concernant la santé font partie des catégories particulières : leur traitement est interdit
+    sauf exceptions limitativement énumérées (consentement explicite, obligations en matière de droit de la
+    protection sociale, médecine préventive, santé publique, etc.).
+- code: RGPD
+  num: "12"
+  titre: Modalités d'exercice des droits
+  texte: >-
+    Le responsable répond à une demande d'exercice de droits dans les meilleurs délais et au plus tard dans
+    un délai d'un mois à compter de la réception ; ce délai peut être prolongé de deux mois compte tenu de la
+    complexité et du nombre de demandes, la personne étant informée de la prolongation dans le premier mois.
+- code: RGPD
+  num: "17"
+  titre: Droit à l'effacement
+  texte: >-
+    La personne peut obtenir l'effacement de ses données dans certains cas (données plus nécessaires, retrait
+    du consentement, opposition, traitement illicite...), sauf exceptions, notamment le respect d'une
+    obligation légale de conservation.
+- code: RGPD
+  num: "30"
+  titre: Registre des activités de traitement
+  texte: >-
+    Le responsable tient un registre des activités de traitement (finalités, catégories de personnes et de
+    données, destinataires, transferts, délais d'effacement, mesures de sécurité).
+- code: RGPD
+  num: "32"
+  titre: Sécurité du traitement
+  texte: >-
+    Mise en œuvre de mesures techniques et organisationnelles appropriées pour garantir un niveau de sécurité
+    adapté au risque (pseudonymisation, chiffrement, confidentialité, intégrité, disponibilité, résilience,
+    procédures de test).
+- code: RGPD
+  num: "33"
+  titre: Notification à l'autorité de contrôle d'une violation de données
+  texte: >-
+    En cas de violation de données à caractère personnel, le responsable du traitement la notifie à
+    l'autorité de contrôle compétente (en France la CNIL) dans les meilleurs délais et, si possible, 72 heures
+    au plus tard après en avoir pris connaissance, à moins que la violation ne soit pas susceptible
+    d'engendrer un risque pour les droits et libertés des personnes. Au-delà de 72 heures, la notification
+    est accompagnée des motifs du retard. Toutes les violations sont documentées (faits, effets, mesures).
+- code: RGPD
+  num: "34"
+  titre: Communication à la personne concernée
+  texte: >-
+    Lorsqu'une violation est susceptible d'engendrer un risque élevé pour les droits et libertés, la personne
+    concernée en est informée dans les meilleurs délais, sauf exceptions (données chiffrées, mesures
+    ultérieures supprimant le risque, efforts disproportionnés -> communication publique).
+- code: RGPD
+  num: "35"
+  titre: Analyse d'impact (AIPD)
+  texte: >-
+    Une analyse d'impact est requise lorsque le traitement est susceptible d'engendrer un risque élevé,
+    notamment traitement à grande échelle de catégories particulières de données (dont la santé).
+- code: RGPD
+  num: "37"
+  titre: Désignation du délégué à la protection des données
+  texte: >-
+    Désignation obligatoire d'un DPO notamment lorsque les activités de base consistent en un traitement à
+    grande échelle de catégories particulières de données (cas d'une mutuelle santé).
+- code: RGPD
+  num: "83"
+  titre: Amendes administratives
+  texte: >-
+    Selon les manquements, amendes jusqu'à 10 millions d'euros ou 2 % du chiffre d'affaires annuel mondial,
+    ou jusqu'à 20 millions d'euros ou 4 % du chiffre d'affaires annuel mondial, le montant le plus élevé
+    étant retenu.
+
+- code: Code monétaire et financier
+  num: L561-2
+  a_verifier: true
+  titre: Personnes assujetties aux obligations LCB-FT
+  texte: >-
+    Liste des professions assujetties à la lutte contre le blanchiment et le financement du terrorisme ; elle
+    inclut les organismes d'assurance, dont les mutuelles et unions relevant du code de la mutualité pour
+    certaines opérations (vérifier le périmètre exact dans le texte officiel).
+- code: Code monétaire et financier
+  num: L561-5
+  titre: Identification du client et du bénéficiaire effectif
+  texte: >-
+    Avant d'entrer en relation d'affaires, l'assujetti identifie son client et, le cas échéant, le bénéficiaire
+    effectif, et vérifie ces éléments sur présentation de tout document écrit probant.
+- code: Code monétaire et financier
+  num: L561-10
+  titre: Vigilance complémentaire (dont PPE)
+  texte: >-
+    Mesures de vigilance complémentaires notamment lorsque le client, son bénéficiaire effectif ou le
+    bénéficiaire du contrat est une personne politiquement exposée (ou un proche), ou en cas de pays tiers à
+    haut risque.
+- code: Code monétaire et financier
+  num: L561-12
+  titre: Conservation des documents
+  texte: >-
+    Les assujettis conservent pendant cinq ans à compter de la clôture de leurs comptes ou de la cessation de
+    leurs relations avec leurs clients les documents et informations relatifs à leur identité ; ils conservent
+    également pendant cinq ans à compter de leur exécution les documents relatifs aux opérations faites.
+- code: Code monétaire et financier
+  num: L561-15
+  titre: Déclaration de soupçon à Tracfin
+  texte: >-
+    Les assujettis déclarent à la cellule de renseignement financier (Tracfin) les sommes ou opérations dont
+    ils savent, soupçonnent ou ont de bonnes raisons de soupçonner qu'elles proviennent d'une infraction
+    passible d'une peine privative de liberté supérieure à un an ou participent au financement du terrorisme,
+    ainsi que certaines fraudes fiscales.
+- code: Code monétaire et financier
+  num: L561-18
+  a_verifier: true
+  titre: Confidentialité de la déclaration de soupçon
+  texte: >-
+    Il est interdit de porter à la connaissance du client ou de tiers l'existence et le contenu d'une
+    déclaration de soupçon (vérifier le numéro exact de l'article dans le texte officiel).
+- code: Code monétaire et financier
+  num: L562-1
+  a_verifier: true
+  titre: Gel des avoirs
+  texte: >-
+    Le chapitre II du titre VI du livre V organise les mesures de gel des avoirs ; un registre national des
+    personnes faisant l'objet d'un gel est tenu par la direction générale du Trésor. Il est interdit de mettre
+    des fonds à disposition d'une personne inscrite.
+
+- code: Code de la mutualité
+  num: L221-10
+  titre: Résiliation annuelle
+  texte: >-
+    Le membre participant (ou l'employeur / la personne morale pour une opération collective) peut mettre fin
+    à l'adhésion ou résilier le contrat tous les ans, en envoyant une notification au moins deux mois avant la
+    date d'échéance. Pour la durée du contrat, la mutuelle ne peut pas résilier pour aggravation du risque,
+    sauf conditions fixées par décret.
+- code: Code de la mutualité
+  num: L221-10-2
+  a_verifier: true
+  titre: Résiliation infra-annuelle (complémentaire santé)
+  texte: >-
+    Après expiration d'un délai d'un an à compter de la première souscription, l'adhérent peut résilier sans
+    frais ni pénalité à tout moment une garantie frais de santé ; la résiliation prend effet un mois après que
+    la mutuelle en a reçu notification (loi n° 2019-733 du 14 juillet 2019).
+- code: Code de la mutualité
+  num: L221-11
+  a_verifier: true
+  titre: Prescription
+  texte: >-
+    Les actions dérivant des opérations régies par le titre II du livre II sont prescrites par deux ans à
+    compter de l'événement qui y donne naissance (prescription biennale).
