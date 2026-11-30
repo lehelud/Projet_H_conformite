@@ -31,3 +31,6 @@ HTTP_TIMEOUT_S = float(os.getenv("HTTP_TIMEOUT_S", "10"))
 MAX_IDS_RETURNED = int(os.getenv("MAX_IDS_RETURNED", "500"))
 
 ABSTENTION = "Je ne sais pas"  # à aligner sur le README officiel du kit le jour J
+
+# Moteur de l'agent : "langchain" (create_agent / LangGraph, choix d'équipe) ou "maison" (boucle historique, en secours).
+AGENT_BACKEND = os.getenv("AGENT_BACKEND", "langchain")

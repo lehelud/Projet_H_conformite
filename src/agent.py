@@ -11,10 +11,11 @@ import json
 import re
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from src import db, llm
-from src.config import ABSTENTION, MAX_AGENT_STEPS, TIME_BUDGET_S
+from src.config import ABSTENTION, AGENT_BACKEND, MAX_AGENT_STEPS, TIME_BUDGET_S
 from src.tools import registry
 
 SYSTEM_PROMPT = """Tu es l'assistant conformité d'une mutuelle santé française. Tu réponds en français, preuves à l'appui.
@@ -25,14 +26,15 @@ RÈGLES ABSOLUES
    d'une fiche repère ("officiel": false), dis-le. Ne cite QUE des articles renvoyés par un outil dans cette conversation
    (outils réglementaires s'ils te sont proposés, champ « source » de regles_metier) et ne leur prête AUCUN contenu que
    l'outil n'a pas renvoyé ; sinon, n'en cite pas.
-7. N'appelle QUE les outils qui te sont proposés dans cette requête.
 3. Barème : bonne réponse +1, abstention 0, réponse fausse −0,25. Si les données ne permettent pas de répondre
    (question hors périmètre, donnée absente de la base, API en erreur, homonymes non départagés, référentiel
    ambigu), ABSTIENS-TOI : « Réponse courte: {abst} ».
 4. Méfie-toi des pièges : homonymes d'entreprises (vérifie le SIREN), référentiels pas à jour (FINESS vs Sirene :
-   un établissement peut être fermé), doublons, NULL, dates incohérentes, période demandée.
+   un établissement peut être fermé), doublons, NULL, dates incohérentes, période demandée. Les entreprises clientes
+   de la base interne ont des SIREN FICTIFS (commençant par 9) : ne jamais les chercher dans Sirene ou BODACC.
 5. La « date du jour » pour la base interne est la date_reference de la table meta ({date_ref}).
 6. Sois économe : outils par lot (verifier_prestataires, finess_lookup avec une liste), COUNT(*) plutôt que lister.
+7. N'appelle QUE les outils qui te sont proposés dans cette requête.
 
 MÉTHODE
 - Interne : describe_schema si besoin -> run_check (16 contrôles prêts) ou sql_query. Lis les seuils dans regles_metier
@@ -140,7 +142,17 @@ def _chat(messages: list[dict], tools: list[dict], t0: float) -> object:
             attempt += 1
 
 
+def _run_tool(c: dict) -> tuple[str, float]:
+    """Exécute un appel d'outil demandé par le LLM et mesure sa durée (utilisé en parallèle par run)."""
+    ts = time.time()
+    return registry.call(c["name"], c.get("arguments")), round(time.time() - ts, 2)  # [PY-1] .get
+
+
 def run(question: str, history: list[dict] | None = None) -> AgentResult:
+    if AGENT_BACKEND == "langchain":
+        from src import agent_lc  # import tardif : agent_lc réutilise route(), SYSTEM_PROMPT et finalize() de ce module
+
+        return agent_lc.run(question, history)
     t0 = time.time()
     llm.reset_usage()
     fam = route(question)
@@ -177,10 +189,12 @@ def run(question: str, history: list[dict] | None = None) -> AgentResult:
             break
         messages.append({"role": "assistant", "content": resp.content or "",
                          "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["arguments"], ensure_ascii=False)}} for c in resp.tool_calls]})
-        for c in resp.tool_calls:
-            ts = time.time()
-            out = registry.call(c["name"], c["arguments"])
-            trace.append({"step": step, "tool": c["name"], "args": c["arguments"], "output": out[:4000], "s": round(time.time() - ts, 2)})
+        # [PERF] Les outils demandés dans un même tour sont indépendants : on les lance en parallèle.
+        # ex.map rend les résultats dans l'ordre d'appel (comme asyncio.gather) ; durée du tour = l'outil le plus lent.
+        with ThreadPoolExecutor(max_workers=min(4, len(resp.tool_calls))) as ex:
+            results = list(ex.map(_run_tool, resp.tool_calls))
+        for c, (out, duree) in zip(resp.tool_calls, results, strict=True):
+            trace.append({"step": step, "tool": c["name"], "args": c["arguments"], "output": out[:4000], "s": duree})
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": out})
     if final is None:
         final = f"Nombre maximal d'étapes atteint sans conclusion fiable.\nRéponse courte: {ABSTENTION}"
