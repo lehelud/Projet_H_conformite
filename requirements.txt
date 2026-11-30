@@ -10,4 +10,6 @@ pyyaml>=6.0
 pandas>=2.2
 polars>=1.0
 streamlit>=1.38
+langchain>=1.5
+langgraph>=1.2
 pytest>=8

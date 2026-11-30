@@ -75,9 +75,12 @@ Le code du bot ne doit JAMAIS le lire** (ce serait du codage en dur déguisé).
 ## 5. Architecture
 
 ```
-question ─► team_bot.answer ─► src/agent.run
+question ─► team_bot.answer ─► src/agent.run  (AGENT_BACKEND=langchain par défaut, =maison en secours)
                                   ├─ route(question)       mots-clés -> familles -> sous-ensemble d'outils
-                                  ├─ boucle LLM (src/llm.chat) ⇄ src/tools/registry.call
+                                  ├─ langchain : src/agent_lc.run = create_agent (LangGraph) + ChatKitImpose -> src/llm.chat
+                                  │   outils générés depuis le registre (src/tools/lc_tools.py) ; outils d'un même tour en parallèle
+                                  ├─ maison    : boucle LLM (src/llm.chat), outils d'un même tour en parallèle (threads)
+                                  ├─ les deux  : ⇄ src/tools/registry.call (conversion des arguments selon le schéma)
                                   │     interne : describe_schema, sql_query (lecture seule), regles_metier, list_checks, run_check
                                   │     externe : finess_lookup, finess_search, sirene_search, bodacc_procedures,
                                   │               verifier_prestataires (FINESS→Sirene→BODACC par lot), gels_avoirs_check
@@ -107,6 +110,8 @@ ruff check . && ruff format .
 
 - Python ≥ 3.11, typé, `ruff` (config dans `pyproject.toml`). Dépendances via `uv add` ; garder `requirements.txt`
   à jour (`uv export --no-hashes > requirements.txt`) pour RHODS/JupyterLab sans uv.
+- Bonnes pratiques de description et d'appel des outils : `docs/AMELIORATIONS_OUTILS.md` (codes [BP-x]/[PY-x] dans le code).
+  Un outil se déclare **uniquement** dans `src/tools/registry.py` : la version LangChain en est générée (pas de `@tool` en double).
 - Un outil = une fonction pure qui renvoie un **dict JSON-sérialisable** contenant ses preuves (`sql`, `source`,
   `interroge_le`, `ids`, `count`). Les erreurs sont renvoyées en `{"error": ...}`, jamais levées vers l'agent.
 - Outils **par lot** (listes) plutôt qu'unitaires ; cache disque pour les API (`data/cache/`).
