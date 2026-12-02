@@ -88,7 +88,8 @@ question ─► team_bot.answer ─► src/agent.run  (AGENT_BACKEND=langchain p
                                   └─ garde-fous : budget temps, nb d'étapes, ligne « Réponse courte » forcée
                                   └─ événements (on_event) : routage + mots-clés, décision du LLM, résultat d'outil, fin
                                      -> affichés en direct par app_streamlit.py (AgentResult.events)
-app_streamlit.py  = vitrine (chat + preuves, onglet évaluation, onglet données). Jamais de logique métier dedans.
+app_streamlit.py  = vitrine (chat + déroulé de la boucle, évaluation, données, modèle sémantique). Jamais de logique métier dedans.
+src/semantique.py = modèle sémantique affiché (outils, routage, dictionnaire de données, sources, prompt), lu depuis les sources de vérité.
 ```
 
 ## 6. Commandes
