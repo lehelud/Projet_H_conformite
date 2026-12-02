@@ -81,7 +81,10 @@ s'exécutent en parallèle. La boucle maison historique reste disponible en seco
 - **💬 Chat** : posez une question et suivez **la boucle de l'agent en direct** : famille retenue et mots-clés
   déclencheurs, outils proposés au LLM, outil choisi à chaque étape avec ses arguments, résultat de chaque outil,
   motif de fin. Le déroulé se replie ensuite dans l'historique ; latence, tokens et appels LLM sous chaque réponse.
-- **📊 Évaluation** : passage du jeu de dev (32 questions, 4 familles + pièges) et score au barème.
+- **📊 Évaluation** : la méthode de vérification expliquée (5 étapes, pourquoi s'y fier, limites) ; passage du jeu
+  de dev (32 questions, 4 familles + pièges) avec, pour chaque question, la vérification détaillée (format, preuves,
+  origine de la réponse attendue, comparaison, verdict) ; **question libre** en langage naturel, vérifiée et notée
+  comme le jeu de dev si l'on indique la réponse attendue.
 - **🗄️ Données** : aperçu de la base interne et des 16 contrôles qualité.
 - **🧠 Modèle sémantique** : tout ce que l'agent sait, voit et peut faire, lu directement dans le code et la base :
   schéma de la boucle, mots-clés de routage (avec un testeur), fiche de chaque outil (paramètres et schéma JSON exact

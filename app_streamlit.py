@@ -134,6 +134,42 @@ def libelle_en_cours(ev: dict) -> str:
     return "L'agent travaille…"
 
 
+def executer(question: str, deplie: bool):
+    """Lance l'agent dans un fil à part et affiche sa boucle au fil de l'eau. Renvoie l'AgentResult, ou None si erreur."""
+    vus: list[dict] = []
+    with st.status("L'agent démarre…", expanded=deplie) as statut:
+        # L'agent publie ses étapes dans une file ; on les affiche ici, dans le fil de Streamlit.
+        file_ev: queue.Queue = queue.Queue()
+        ex = ThreadPoolExecutor(max_workers=1)
+        fut = ex.submit(run, question, None, file_ev.put)
+        while True:
+            try:
+                ev = file_ev.get(timeout=0.2)
+            except queue.Empty:
+                if fut.done():
+                    break
+                continue
+            vus.append(ev)
+            statut.update(label=libelle_en_cours(ev))
+            if deplie:
+                afficher_evenement(ev)
+        while not file_ev.empty():  # derniers événements publiés juste avant la fin
+            ev = file_ev.get_nowait()
+            vus.append(ev)
+            if deplie:
+                afficher_evenement(ev)
+        ex.shutdown(wait=False)
+        try:
+            r = fut.result()
+        except Exception as e:  # noqa: BLE001
+            statut.update(label="Erreur pendant l'analyse", state="error")
+            st.error(f"Erreur : {type(e).__name__} — {e}")
+            return None
+        r.events = r.events or vus
+        statut.update(label=libelle_deroule(r.events, r.latency_s), state="complete", expanded=False)
+    return r
+
+
 with tab_chat:
     st.session_state.setdefault("messages", [])
     for m in st.session_state["messages"]:
@@ -152,73 +188,178 @@ with tab_chat:
         with st.chat_message("user"):
             st.markdown(prompt)
         with st.chat_message("assistant"):
-            vus: list[dict] = []
-            with st.status("L'agent démarre…", expanded=show_trace) as statut:
-                # L'agent tourne dans un fil à part et publie ses étapes dans une file ; on les affiche au fil de l'eau.
-                file_ev: queue.Queue = queue.Queue()
-                ex = ThreadPoolExecutor(max_workers=1)
-                fut = ex.submit(run, prompt, None, file_ev.put)
-                while True:
-                    try:
-                        ev = file_ev.get(timeout=0.2)
-                    except queue.Empty:
-                        if fut.done():
-                            break
-                        continue
-                    vus.append(ev)
-                    statut.update(label=libelle_en_cours(ev))
-                    if show_trace:
-                        afficher_evenement(ev)
-                while not file_ev.empty():  # derniers événements publiés juste avant la fin
-                    ev = file_ev.get_nowait()
-                    vus.append(ev)
-                    if show_trace:
-                        afficher_evenement(ev)
-                ex.shutdown(wait=False)
-                try:
-                    r = fut.result()
-                except Exception as e:  # noqa: BLE001
-                    statut.update(label="Erreur pendant l'analyse", state="error")
-                    st.error(f"Erreur : {type(e).__name__} — {e}")
-                    st.stop()
-                statut.update(label=libelle_deroule(r.events or vus, r.latency_s), state="complete", expanded=False)
+            r = executer(prompt, show_trace)
+            if r is None:
+                st.stop()
             st.markdown(r.answer)
             meta = f"⏱ {r.latency_s} s · {r.tokens} tokens · {r.llm_calls} appel(s) LLM · familles : {', '.join(r.familles)}"
             st.caption(meta)
         st.session_state["messages"].append({"role": "assistant", "content": r.answer, "meta": meta,
-                                             "trace": r.trace, "events": r.events or vus, "latence": r.latency_s})
+                                             "trace": r.trace, "events": r.events, "latence": r.latency_s})
 
 # ----------------------------------------------------------------------------- ÉVALUATION
+ICONES = {True: "✅", False: "❌", None: "➖"}
+
+
+def afficher_verification(v: dict) -> None:
+    """Les étapes de vérification d'une réponse, avec pourquoi c'est juste ou non."""
+    for e in v["etapes"]:
+        st.markdown(f"{ICONES[e['ok']]} **{e['etape']}** — {e['detail']}")
+
+
+def points_txt(p) -> str:
+    return "non notée" if p is None else f"{p:+.2f} pt".replace(".", ",")
+
+
 with tab_eval:
-    st.subheader("Jeu de dev — barème +1 / 0 / −¼")
-    from eval.eval_local import score
+    from eval.eval_local import TYPES, explain, origine_gold
     from eval.questions import questions
 
-    qs = questions()
-    for q in qs:
-        q["gold"] = q["gold"]() if callable(q["gold"]) else q["gold"]
-    df_q = pd.DataFrame([{k: q[k] for k in ("id", "famille", "type", "question")} | {"gold": str(q["gold"])[:80]} for q in qs])
-    sel = st.multiselect("Questions à lancer", df_q["id"].tolist(), default=[i for i in df_q["id"] if i.startswith(("int_0", "reg_"))][:6])
-    st.dataframe(df_q, width="stretch", hide_index=True, height=250)
-    st.caption("Avec un LLM gratuit (quotas par minute), lancez quelques questions à la fois : "
-               "en cas de limite de débit, l'agent attend puis s'abstient si son budget de temps est épuisé.")
-    if st.button("▶️ Lancer l'évaluation", type="primary"):
-        res, bar = [], st.progress(0.0)
-        for i, q in enumerate([q for q in qs if q["id"] in sel]):
-            try:
-                r = run(q["question"])
-                row = {"score": score(q, r.short, r.answer), "réponse courte": r.short, "latence_s": r.latency_s, "tokens": r.tokens}
-            except Exception as e:  # noqa: BLE001 — une erreur ne doit pas interrompre toute l'évaluation
-                row = {"score": 0.0, "réponse courte": f"ERREUR {type(e).__name__}", "latence_s": None, "tokens": 0}
-            res.append({"id": q["id"], "type": q["type"], **row, "gold": str(q["gold"])[:60]})
-            bar.progress((i + 1) / len(sel))
-        df = pd.DataFrame(res)
-        noted = df.dropna(subset=["score"])
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Score", f"{noted['score'].sum():.2f} / {len(noted)}")
-        c2.metric("Latence médiane", f"{df['latence_s'].median():.1f} s")
-        c3.metric("Tokens", int(df["tokens"].sum()))
-        st.dataframe(df, width="stretch", hide_index=True)
+    st.subheader("Évaluation au barème : +1 bonne réponse · 0 abstention · −0,25 réponse fausse")
+    e_methode, e_dev, e_libre = st.tabs(["Comment on vérifie", "Jeu de dev", "Question libre"])
+
+    with e_methode:
+        st.markdown("#### Les 5 étapes de vérification de chaque réponse")
+        st.markdown(
+            "1. **Format** — la réponse se termine par une ligne « Réponse courte: … ». C'est la seule ligne que lit le "
+            "correcteur automatique : sans elle, même une bonne réponse ne rapporte rien.\n"
+            "2. **Preuves** — on liste les outils appelés. Une réponse chiffrée sans aucun appel d'outil vient de la "
+            "mémoire du modèle : elle n'est pas fiable, même si elle tombe juste.\n"
+            "3. **Réponse attendue** — pour le jeu de dev, elle est *recalculée sur la base courante* par une fonction "
+            "(on affiche laquelle) ; pour une question libre, c'est vous qui la donnez.\n"
+            "4. **Comparaison** — la méthode dépend du type de question (tableau ci-dessous).\n"
+            "5. **Verdict** — les points du barème, avec la raison.")
+        st.dataframe(pd.DataFrame([
+            {"type": "nombre", "ce qu'on compare": TYPES["nombre"], "points": "+1 si l'écart ≤ tolérance, sinon −0,25"},
+            {"type": "ids", "ce qu'on compare": TYPES["ids"], "points": "+F1 (crédit partiel), −0,25 si aucun identifiant juste"},
+            {"type": "exact", "ce qu'on compare": TYPES["exact"], "points": "+1 ou −0,25"},
+            {"type": "texte", "ce qu'on compare": TYPES["texte"] + " (juge LLM ; sans LLM, mots-clés attendus)", "points": "+1 ou −0,25"},
+            {"type": "abstention", "ce qu'on compare": TYPES["abstention"], "points": "+1 si le bot s'abstient, −0,25 s'il répond"},
+            {"type": "live", "ce qu'on compare": TYPES["live"], "points": "non notée, à relire"},
+            {"type": "toute question", "ce qu'on compare": "le bot s'abstient alors qu'une réponse existait", "points": "0 (point manqué, sans pénalité)"},
+        ]), hide_index=True, width="stretch")
+        st.markdown("#### Pourquoi on peut s'y fier")
+        st.markdown(
+            "- **Une seule source pour la note et l'explication** : la fonction `explain()` d'`eval/eval_local.py` "
+            "calcule les points ET produit les étapes affichées ; la commande `python -m eval.eval_local` utilise la même. "
+            "L'explication ne peut donc pas contredire la note.\n"
+            "- **Des réponses attendues recalculées, jamais recopiées** : elles sont calculées sur la base courante. "
+            "Sur une autre base (graine différente, comme la base cachée du jury), elles restent justes, ce qui permet "
+            "de détecter un bot qui aurait appris les réponses par cœur.\n"
+            "- **Le même barème que le jeu** : pénalité de −0,25 pour une réponse fausse, 0 pour une abstention, "
+            "crédit partiel au F1 pour les listes. Ces hypothèses sont à recaler sur le README officiel le jour J.\n"
+            "- **Des pièges inclus** : donnée absente, homonymes, article inexistant. Le bon comportement est de s'abstenir.")
+        st.markdown("#### Les limites à connaître")
+        st.markdown(
+            "- **Même source de vérité que le bot** : beaucoup de réponses attendues viennent des mêmes contrôles qualité "
+            "que ceux du bot. Si un contrôle est faux, le bot et la réponse attendue le sont ensemble, et l'erreur "
+            "passe inaperçue. Quelques questions sont calculées par une requête SQL indépendante pour limiter ce biais ; "
+            "le jeu caché du jury reste le vrai juge.\n"
+            "- **Questions « live »** (Sirene, BODACC, gels d'avoirs) : la réalité change, elles ne sont pas notées "
+            "automatiquement. Relisez les preuves.\n"
+            "- **Juge LLM** : sur les réponses rédigées, un LLM correcteur tranche par OUI ou NON. C'est strict mais pas infaillible.")
+
+    with e_dev:
+        qs = questions()
+        for q in qs:
+            fn = q["gold"]
+            q["origine_gold"] = origine_gold(fn, q["famille"]) if callable(fn) else "—"
+            q["gold"] = fn() if callable(fn) else fn
+        df_q = pd.DataFrame([{"id": q["id"], "famille": q["famille"], "type": q["type"], "question": q["question"],
+                              "attendu": str(q["gold"])[:60] if q["gold"] is not None else "",
+                              "calculé par": q["origine_gold"]} for q in qs])
+        st.dataframe(df_q, width="stretch", hide_index=True, height=260)
+        sel = st.multiselect("Questions à lancer", df_q["id"].tolist(),
+                             default=[i for i in df_q["id"] if i.startswith(("int_0", "reg_"))][:6])
+        st.caption("Avec un LLM gratuit (quotas par minute), lancez quelques questions à la fois : "
+                   "en cas de limite de débit, l'agent attend puis s'abstient si son budget de temps est épuisé.")
+        if st.button("▶️ Lancer l'évaluation", type="primary"):
+            res, bar = [], st.progress(0.0)
+            choisies = [q for q in qs if q["id"] in sel]
+            for i, q in enumerate(choisies):
+                bar.progress(i / max(1, len(choisies)), text=f"{q['id']} : {q['question'][:70]}")
+                try:
+                    r = run(q["question"])
+                    v = explain(q, r.short, r.answer, [t["tool"] for t in r.trace])
+                    res.append({"q": q, "short": r.short, "answer": r.answer, "latence": r.latency_s, "tokens": r.tokens,
+                                "events": r.events, "verif": v})
+                except Exception as e:  # noqa: BLE001 — une erreur ne doit pas interrompre toute l'évaluation
+                    res.append({"q": q, "short": f"ERREUR {type(e).__name__}", "answer": str(e), "latence": None, "tokens": 0,
+                                "events": [], "verif": {"points": 0.0, "etapes": [
+                                    {"etape": "Erreur", "ok": False, "detail": f"{type(e).__name__} : {e}"}]}})
+            bar.progress(1.0, text="Terminé")
+            st.session_state["eval_res"] = res
+        res = st.session_state.get("eval_res", [])
+        if res:
+            notes = [x for x in res if x["verif"]["points"] is not None]
+            total = sum(x["verif"]["points"] for x in notes)
+            lat = [x["latence"] for x in res if x["latence"] is not None]
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Score", f"{total:.2f} / {len(notes)}".replace(".", ","))
+            c2.metric("Réussite", f"{100 * total / max(1, len(notes)):.0f} %")
+            c3.metric("Latence médiane", f"{pd.Series(lat).median():.1f} s" if lat else "—")
+            c4.metric("Tokens", sum(x["tokens"] for x in res))
+            par_fam = pd.DataFrame([{"famille": x["q"]["famille"], "points": x["verif"]["points"]} for x in notes])
+            if not par_fam.empty:
+                st.dataframe(par_fam.groupby("famille")["points"].agg(["sum", "count"]).rename(
+                    columns={"sum": "points", "count": "questions notées"}).reset_index(), hide_index=True, width="stretch")
+            st.markdown("#### Vérification question par question")
+            for x in res:
+                q, v = x["q"], x["verif"]
+                icone = "➖" if v["points"] is None else ("✅" if v["points"] >= 1 else ("🟡" if v["points"] >= 0 else "❌"))
+                with st.expander(f"{icone} {q['id']} · {points_txt(v['points'])} · {q['question'][:80]}"):
+                    afficher_verification(v)
+                    st.markdown("**Réponse complète du bot**")
+                    st.text(x["answer"][:1500])
+                    if x["events"]:
+                        st.markdown("**Déroulé de l'agent**")
+                        for ev in x["events"]:
+                            afficher_evenement(ev, detail=False)
+
+    with e_libre:
+        st.markdown("Posez une question en langage naturel. Si vous indiquez la réponse attendue, la réponse du bot "
+                    "est vérifiée et notée exactement comme le jeu de dev ; sinon, seules la forme et les preuves sont vérifiées.")
+        question_libre = st.text_area("Votre question", placeholder="Ex. Combien d'assurés ont un NIR invalide ?")
+        TYPES_LIBRES = {"Pas de réponse attendue (forme et preuves seulement)": "libre", "Un nombre": "nombre",
+                        "Une liste d'identifiants": "ids", "Une valeur exacte (SIREN, code…)": "exact",
+                        "Une réponse rédigée (jugée sur le fond)": "texte", "Que le bot s'abstienne (question piège)": "abstention"}
+        c1, c2 = st.columns([1, 1])
+        type_libre = TYPES_LIBRES[c1.selectbox("Ce que vous attendez", list(TYPES_LIBRES))]
+        attendu, extra = None, {}
+        if type_libre == "nombre":
+            attendu = c2.text_input("Valeur attendue", placeholder="Ex. 42 ou 1400,08")
+            extra["tol"] = c2.number_input("Tolérance", min_value=0.0, value=0.0, step=0.01)
+        elif type_libre == "ids":
+            attendu = c2.text_input("Identifiants attendus, séparés par des virgules")
+        elif type_libre == "exact":
+            attendu = c2.text_input("Valeur exacte attendue")
+        elif type_libre == "texte":
+            attendu = c2.text_input("Réponse attendue (en clair)")
+            mots = c2.text_input("Mots-clés indispensables (utilisés sans LLM), séparés par des virgules")
+            extra["mots_cles"] = [m.strip() for m in mots.split(",") if m.strip()]
+        if st.button("🔎 Poser et vérifier", type="primary", disabled=not question_libre.strip()):
+            gold = attendu
+            if type_libre == "nombre":
+                try:
+                    gold = float(str(attendu).replace(" ", "").replace(",", "."))
+                except ValueError:
+                    st.error("La valeur attendue doit être un nombre.")
+                    st.stop()
+            elif type_libre == "ids":
+                gold = [i.strip() for i in str(attendu or "").split(",") if i.strip()]
+            if type_libre in ("nombre", "ids", "exact", "texte") and not gold:
+                st.error("Indiquez la réponse attendue, ou choisissez « Pas de réponse attendue ».")
+                st.stop()
+            r = executer(question_libre, True)
+            if r is not None:
+                q = {"id": "libre", "famille": "", "type": type_libre, "question": question_libre, "gold": gold,
+                     "libre": True, **extra}
+                v = explain(q, r.short, r.answer, [t["tool"] for t in r.trace])
+                st.markdown("#### Réponse du bot")
+                st.markdown(r.answer)
+                st.caption(f"⏱ {r.latency_s} s · {r.tokens} tokens · {r.llm_calls} appel(s) LLM")
+                st.markdown(f"#### Vérification — {points_txt(v['points'])}")
+                afficher_verification(v)
 
 # ----------------------------------------------------------------------------- DONNÉES
 with tab_data:
