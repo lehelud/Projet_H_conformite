@@ -1,4 +1,4 @@
-# CLAUDE.md — Chatbot de conformité mutuelle (Hackathon Agentic AI, Groupe VYV × Blent.ai)
+# CLAUDE.md — Chatbot de conformité mutuelle (hackathon d'IA agentique)
 
 Ce fichier est lu par Claude Code à chaque session. Il dit **quoi construire, quelles règles ne jamais
 enfreindre, où est chaque chose et comment vérifier son travail**. Réponds et commente en français.

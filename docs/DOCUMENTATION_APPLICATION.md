@@ -8,7 +8,7 @@
 
 ## 1. Objectif et contexte
 
-**Hackathon Agentic AI — Groupe VYV × Blent.ai.** Construire le chatbot de conformité **le plus fiable (pas le plus
+**Hackathon d'IA agentique.** Construire le chatbot de conformité **le plus fiable (pas le plus
 bavard)** pour une mutuelle santé : il répond à des questions de conformité **preuves à l'appui** en combinant :
 
 - la **base interne** (fictive) : assurés, contrats, prélèvements, sinistres, justificatifs, alertes LCB-FT,
