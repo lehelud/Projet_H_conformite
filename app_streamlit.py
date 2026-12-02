@@ -14,9 +14,9 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src import db, llm
-from src.agent import run
-from src.config import DB_PATH, FINESS_PATH
+from src import db, llm, semantique
+from src.agent import route, route_event, run
+from src.config import ABSTENTION, AGENT_BACKEND, DB_PATH, FINESS_PATH, MAX_AGENT_STEPS, TIME_BUDGET_S
 from src.qdd import checks
 
 ROOT = Path(__file__).parent
@@ -47,7 +47,7 @@ with st.sidebar:
         if st.button(ex, width="stretch"):
             st.session_state["pending"] = ex
 
-tab_chat, tab_eval, tab_data = st.tabs(["💬 Chat", "📊 Évaluation", "🗄️ Données"])
+tab_chat, tab_eval, tab_data, tab_sem = st.tabs(["💬 Chat", "📊 Évaluation", "🗄️ Données", "🧠 Modèle sémantique"])
 
 # ----------------------------------------------------------------------------- CHAT
 MOTIFS_FIN = {
@@ -234,3 +234,93 @@ with tab_data:
         st.metric(name, out["count"], help=f"{time.time() - t0:.2f} s")
         st.code(out["sql"], language="sql")
         st.write(out["ids"][:100])
+
+
+# ----------------------------------------------------------------------------- MODÈLE SÉMANTIQUE
+# Tout ce que l'agent sait, voit et peut faire, LU depuis les sources de vérité (src/semantique.py).
+with tab_sem:
+    st.caption("Ce que l'agent sait, voit et peut faire. Tout est lu dans le code et la base : "
+               "cet onglet reste juste quand on ajoute un outil, une règle ou une colonne.")
+    s_vue, s_route, s_outils, s_donnees, s_sources, s_prompt = st.tabs(
+        ["Vue d'ensemble", "Routage", "Outils", "Données internes", "Sources & textes", "Prompt système"])
+
+    with s_vue:
+        st.markdown("#### Comment une question devient une réponse")
+        st.graphviz_chart(semantique.dot_boucle())
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Moteur de l'agent", AGENT_BACKEND)
+        c2.metric("Modèle LLM", llm.MODEL or llm.BACKEND)
+        c3.metric("Budget par question", f"{TIME_BUDGET_S:.0f} s")
+        c4.metric("Étapes LLM max", MAX_AGENT_STEPS)
+        st.markdown(
+            "- **Routage** : des mots-clés de la question désignent une ou plusieurs familles ; seuls les outils de "
+            "ces familles sont proposés au LLM (moins de tokens, moins d'erreurs).\n"
+            "- **Boucle** : à chaque étape, le LLM choisit un ou plusieurs outils d'après leur description, lit leurs "
+            "résultats, puis recommence ou rédige la réponse.\n"
+            "- **Outils** : seuls à produire des chiffres et des faits (SQL en lecture seule, API publiques, corpus).\n"
+            "- **Garde-fous** : budget de temps, nombre d'étapes limité, une seule ligne « Réponse courte » à la fin.")
+        st.markdown("#### Format de la réponse courte")
+        st.dataframe(pd.DataFrame([
+            {"type de question": "nombre", "exemple": "Réponse courte: 1400.08", "notation": "valeur exacte"},
+            {"type de question": "liste d'identifiants", "exemple": "Réponse courte: ID_1, ID_2", "notation": "F1"},
+            {"type de question": "texte", "exemple": "une phrase courte", "notation": "juge LLM"},
+            {"type de question": "abstention", "exemple": f"Réponse courte: {ABSTENTION}", "notation": "0 point (au lieu de −0,25)"},
+        ]), hide_index=True, width="stretch")
+
+    with s_route:
+        st.markdown("#### Familles et mots-clés déclencheurs")
+        st.caption("Plusieurs familles reconnues ajoutent « mixte ». Aucun mot-clé reconnu : toutes les familles sont ouvertes.")
+        st.dataframe(pd.DataFrame([{"famille": r["famille"], "mots-clés": ", ".join(r["mots_cles"]),
+                                    "outils proposés": ", ".join(r["outils"])} for r in semantique.routage()]),
+                     hide_index=True, width="stretch")
+        st.markdown("#### Tester le routage")
+        essai = st.text_input("Question à router", "Combien de sinistres chez des prestataires en liquidation ?")
+        if essai:
+            ev = route_event(essai, route(essai))
+            afficher_evenement(ev)
+
+    with s_outils:
+        tous = semantique.outils()
+        familles = sorted({f for o in tous for f in o["familles"]})
+        choix = st.multiselect("Familles", familles, default=familles)
+        retenus = [o for o in tous if set(o["familles"]) & set(choix)]
+        st.caption(f"{len(retenus)} outil(s). Le LLM ne voit QUE ces textes : nom, description et paramètres "
+                   f"(environ {sum(o['taille'] for o in retenus):,} caractères de schéma pour cette sélection).".replace(",", " "))
+        for o in retenus:
+            with st.expander(f"🔧 {o['nom']} — {', '.join(o['familles'])}"):
+                for cle, val in o["sections"].items():
+                    st.markdown(f"**{cle}** : {val}")
+                if o["parametres"]:
+                    st.dataframe(pd.DataFrame(o["parametres"]), hide_index=True, width="stretch")
+                else:
+                    st.caption("Aucun paramètre.")
+                st.caption("Schéma JSON exact envoyé au LLM :")
+                st.json(o["schema"], expanded=False)
+        st.markdown("#### Les 16 contrôles qualité (outil run_check)")
+        st.code(checks.describe_checks(), language="text")
+
+    with s_donnees:
+        st.markdown(f"#### Base interne (fictive) — arrêtée au {db.date_reference()}")
+        st.caption("Les liens ne sont pas contraints dans la base : des orphelins existent volontairement. "
+                   "En orange, le lien vers une source publique.")
+        st.graphviz_chart(semantique.dot_donnees())
+        for t in semantique.dictionnaire():
+            with st.expander(f"🗂️ {t['table']} — {t.get('lignes', '?')} lignes" + (f" · {t['description']}" if t["description"] else "")):
+                st.dataframe(pd.DataFrame([{"colonne": c["colonne"], "type": c["type"], "rôle": c["role"],
+                                            "sens / pièges": c["description"]} for c in t["colonnes"]]),
+                             hide_index=True, width="stretch")
+        st.markdown("#### Règles métier (seuils et délais lus par l'agent, jamais codés en dur)")
+        st.dataframe(pd.DataFrame(semantique.regles_metier()), hide_index=True, width="stretch")
+
+    with s_sources:
+        st.markdown("#### Sources de données")
+        st.dataframe(pd.DataFrame(semantique.sources()), hide_index=True, width="stretch")
+        st.markdown("#### Corpus réglementaire")
+        st.caption("Une fiche repère est une paraphrase (« officiel: false ») : utile pour trouver l'article, "
+                   "mais le bot doit signaler que ce n'est pas le texte officiel.")
+        st.dataframe(pd.DataFrame(semantique.corpus()), hide_index=True, width="stretch")
+
+    with s_prompt:
+        st.caption("Consigne envoyée au LLM avant chaque question (date de référence de la base incluse).")
+        st.code(semantique.prompt_systeme(), language="text")
+

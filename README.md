@@ -15,7 +15,7 @@ Un agent conversationnel qui répond aux questions de **conformité d'une mutuel
 
 ## Contexte
 
-Projet préparé pour le **Hackathon Agentic AI — Groupe VYV × Blent.ai**. Le défi : construire le chatbot de
+Projet préparé pour un **hackathon d'IA agentique**. Le défi : construire le chatbot de
 conformité **le plus fiable, pas le plus bavard**. Le barème le traduit directement :
 
 | Résultat | Points |
@@ -55,10 +55,14 @@ flowchart LR
     R -->|interne| I[describe_schema · sql_query<br/>run_check 16 contrôles · regles_metier]
     R -->|externe| E[finess_lookup · sirene_search<br/>bodacc_procedures · gels_avoirs_check<br/>verifier_prestataires par lot]
     R -->|réglementaire| G[reg_search BM25 · reg_article]
-    I & E & G <--> L[Boucle LLM<br/>src/llm.chat]
+    I & E & G <--> L[Agent LangChain<br/>create_agent → src/llm.chat]
     L --> F[Garde-fous<br/>budget 150 s · nb d'étapes<br/>ligne « Réponse courte » unique]
     F --> A[Réponse + preuves<br/>Réponse courte: …]
 ```
+
+**Moteur de l'agent** : LangChain (`create_agent`, moteur LangGraph) par défaut. Un adaptateur (`ChatKitImpose`)
+fait passer chaque appel par `src/llm.chat`, pour respecter la règle du modèle imposé. Les outils d'un même tour
+s'exécutent en parallèle. La boucle maison historique reste disponible en secours : `AGENT_BACKEND=maison`.
 
 **Principes de fiabilité**
 - **Chaque chiffre vient d'un outil** (SQL en lecture seule, contrôle qualité, API publique) — jamais de la mémoire du modèle.
@@ -67,14 +71,23 @@ flowchart LR
 - **Abstention plutôt qu'invention** : donnée absente, homonymes non départagés, API en panne → `Réponse courte: Je ne sais pas`.
 - **Robuste à une autre base** : seuils lus dans `regles_metier`, « aujourd'hui » = `meta.date_reference`, aucune valeur en dur.
 - **Sortie normalisée** : la réponse se termine toujours par une seule ligne `Réponse courte: <valeur>` (nombre, liste d'IDs ou phrase).
+- **Outils bien décrits** : chaque paramètre est typé et documenté, avec des listes fermées (16 contrôles, codes
+  juridiques) ; les arguments du LLM sont convertis selon le schéma (`"72"` → `72`). Un outil se déclare une seule
+  fois, dans `src/tools/registry.py` ; sa version LangChain en est générée. Détail : [`docs/AMELIORATIONS_OUTILS.md`](docs/AMELIORATIONS_OUTILS.md).
 
 ## L'application Streamlit
 
-<https://projethconformite.streamlit.app/> — trois onglets :
-- **💬 Chat** : posez une question, dépliez les **preuves** (chaque outil appelé, ses arguments, sa sortie, sa durée) ;
-  latence, tokens et nombre d'appels LLM affichés sous chaque réponse.
+<https://projethconformite.streamlit.app/> — quatre onglets :
+- **💬 Chat** : posez une question et suivez **la boucle de l'agent en direct** : famille retenue et mots-clés
+  déclencheurs, outils proposés au LLM, outil choisi à chaque étape avec ses arguments, résultat de chaque outil,
+  motif de fin. Le déroulé se replie ensuite dans l'historique ; latence, tokens et appels LLM sous chaque réponse.
 - **📊 Évaluation** : passage du jeu de dev (32 questions, 4 familles + pièges) et score au barème.
 - **🗄️ Données** : aperçu de la base interne et des 16 contrôles qualité.
+- **🧠 Modèle sémantique** : tout ce que l'agent sait, voit et peut faire, lu directement dans le code et la base :
+  schéma de la boucle, mots-clés de routage (avec un testeur), fiche de chaque outil (paramètres et schéma JSON exact
+  envoyé au LLM), diagramme et dictionnaire des données internes, règles métier, sources, corpus, prompt système.
+
+Sur téléphone, les questions d'exemple sont dans le panneau latéral (chevrons `>>` en haut à gauche).
 
 La démo utilise un LLM gratuit compatible OpenAI (**Groq, `openai/gpt-oss-120b`**). Sans clé, l'app tourne en
 **mode mock** : l'interface et les données fonctionnent, le chat s'abstient systématiquement.
@@ -96,12 +109,13 @@ Provenance et licences : [`docs/SOURCES.md`](docs/SOURCES.md).
 
 ```bash
 py -3.12 -m venv .venv && .venv/Scripts/activate      # Windows (Linux/macOS : python3.12 -m venv .venv && source .venv/bin/activate)
-pip install -r requirements.txt                        # ou : uv sync
+uv sync                                                # ou, sans uv (RHODS / JupyterLab) : pip install -r requirements.txt
 cp .env.example .env                                   # renseigner LLM_* (sans clé : mode mock)
 python -m pytest -q                                    # tests sans réseau ni LLM
 python scripts/smoke_test.py --live                    # API publiques + LLM + bout en bout
 streamlit run app_streamlit.py                         # interface
 python -m eval.eval_local                              # score au barème sur le jeu de dev
+AGENT_BACKEND=maison python -m eval.eval_local         # même évaluation avec la boucle maison (comparaison)
 ```
 
 Test anti-codage en dur sur une base variante :
@@ -121,18 +135,22 @@ python -m eval.eval_local --db data/interne_variante/mutuelle.db
 
 ```
 team_bot.py              contrat d'interface du jury : answer(question) -> str   (NE PAS MODIFIER)
-app_streamlit.py         vitrine : chat + preuves, évaluation, données (aucune logique métier)
-src/agent.py             routage, prompt système, boucle d'outils, garde-fous, normalisation de la sortie
+app_streamlit.py         vitrine : chat + déroulé de la boucle, évaluation, données, modèle sémantique
+src/agent.py             routage, prompt système, boucle maison, garde-fous, événements, normalisation de la sortie
+src/agent_lc.py          agent LangChain (create_agent / LangGraph), moteur par défaut
+src/lc_chat_model.py     adaptateur LangChain -> src/llm.chat (modèle imposé)
 src/llm.py               passerelle LLM unique (OpenAI-compatible / Anthropic / mock)
+src/semantique.py        modèle sémantique affiché (outils, routage, dictionnaire de données, sources, prompt)
 src/qdd/checks.py        16 contrôles qualité (formats, chronologie, doublons, jointures, règles métier)
-src/tools/               FINESS, Sirene, BODACC, gels d'avoirs, corpus réglementaire, registre d'outils
+src/tools/               FINESS, Sirene, BODACC, gels d'avoirs, corpus réglementaire, registre d'outils (+ version LangChain)
 data/interne/            base fictive (SQLite + CSV + schema.sql)
 data/public/             FINESS réel, textes officiels, fiches repères
 data/enrichi/            corpus réglementaire indexé (BM25)
 data/dev_set.jsonl       32 questions de dev
 eval/                    questions + gold calculés par fonction, évaluation au barème
 scripts/                 génération de base, téléchargement des sources, corpus, test de fumée
-docs/                    guide pas à pas, carte des questions, rôles & jalons & pitch, sources
+docs/                    guide pas à pas, carte des questions, rôles & jalons & pitch, sources, bonnes pratiques des outils
+tests/                   tests sans réseau ni LLM (31), pour les deux moteurs
 CLAUDE.md                règles du projet pour Claude Code (/eval, /add-question, /new-tool, /robustesse)
 ```
 
