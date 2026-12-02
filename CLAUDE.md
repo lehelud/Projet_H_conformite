@@ -86,6 +86,8 @@ question ─► team_bot.answer ─► src/agent.run  (AGENT_BACKEND=langchain p
                                   │               verifier_prestataires (FINESS→Sirene→BODACC par lot), gels_avoirs_check
                                   │     réglementaire : reg_search (BM25), reg_article
                                   └─ garde-fous : budget temps, nb d'étapes, ligne « Réponse courte » forcée
+                                  └─ événements (on_event) : routage + mots-clés, décision du LLM, résultat d'outil, fin
+                                     -> affichés en direct par app_streamlit.py (AgentResult.events)
 app_streamlit.py  = vitrine (chat + preuves, onglet évaluation, onglet données). Jamais de logique métier dedans.
 ```
 

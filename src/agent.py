@@ -11,6 +11,7 @@ import json
 import re
 import time
 import unicodedata
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
@@ -67,12 +68,51 @@ def _norm(s: str) -> str:
     return unicodedata.normalize("NFKD", s.lower()).encode("ascii", "ignore").decode()
 
 
-def route(question: str) -> set[str]:
+def route_explain(question: str) -> dict[str, list[str]]:
+    """Pour chaque famille reconnue, les mots-clés de la question qui l'ont déclenchée (vide = aucune famille)."""
     q = _norm(question)
-    fam = {f for f, kws in ROUTES.items() if any(k in q for k in kws)}
+    return {f: hits for f, kws in ROUTES.items() if (hits := [k for k in kws if k in q])}
+
+
+def route(question: str) -> set[str]:
+    fam = set(route_explain(question))
     if len(fam) >= 2:
         fam.add("mixte")
     return fam or {"interne", "externe", "reglementaire", "mixte"}
+
+
+# --------------------------------------------------------------------------------------- événements de la boucle
+# L'agent publie un événement à chaque étape pour que l'interface affiche la boucle en direct :
+#   route  : familles retenues, mots-clés déclencheurs, outils proposés au LLM
+#   llm    : décision du LLM à l'étape n (outils appelés avec leurs arguments, ou rédaction de la réponse)
+#   tool   : résultat d'un outil (durée, sortie tronquée)
+#   repli  : le fournisseur a refusé un outil hors routage -> tous les outils sont proposés
+#   fin    : motif de fin (reponse, budget, etapes, quota)
+OnEvent = Callable[[dict], None] | None
+
+
+def emit(on_event: OnEvent, events: list[dict], **ev) -> None:
+    """Enregistre l'événement et le transmet à l'interface ; une erreur d'affichage ne casse jamais l'agent."""
+    events.append(ev)
+    if on_event:
+        try:
+            on_event(ev)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def motif_fin(final: str) -> str:
+    """Pourquoi la boucle s'est arrêtée (affiché dans l'interface)."""
+    for motif, marque in (("budget", "Budget de temps"), ("etapes", "Nombre maximal d'étapes"), ("quota", "Quota du fournisseur")):
+        if marque in final:
+            return motif
+    return "reponse"
+
+
+def route_event(question: str, fam: set[str]) -> dict:
+    raisons = route_explain(question)
+    return {"type": "route", "familles": sorted(fam), "raisons": raisons, "defaut": not raisons,
+            "outils": [s["function"]["name"] for s in registry.schemas(fam)]}
 
 
 @dataclass
@@ -84,6 +124,7 @@ class AgentResult:
     latency_s: float = 0.0
     tokens: int = 0
     llm_calls: int = 0
+    events: list[dict] = field(default_factory=list)  # déroulé de la boucle, pour l'affichage
 
 
 _UNI_SPACES = dict.fromkeys(map(ord, "       "), " ")
@@ -148,15 +189,17 @@ def _run_tool(c: dict) -> tuple[str, float]:
     return registry.call(c["name"], c.get("arguments")), round(time.time() - ts, 2)  # [PY-1] .get
 
 
-def run(question: str, history: list[dict] | None = None) -> AgentResult:
+def run(question: str, history: list[dict] | None = None, on_event: OnEvent = None) -> AgentResult:
     if AGENT_BACKEND == "langchain":
         from src import agent_lc  # import tardif : agent_lc réutilise route(), SYSTEM_PROMPT et finalize() de ce module
 
-        return agent_lc.run(question, history)
+        return agent_lc.run(question, history, on_event)
     t0 = time.time()
     llm.reset_usage()
+    events: list[dict] = []
     fam = route(question)
     tools = registry.schemas(fam)
+    emit(on_event, events, **route_event(question, fam))
     try:
         date_ref = db.date_reference()
     except Exception:  # noqa: BLE001
@@ -180,10 +223,13 @@ def run(question: str, history: list[dict] | None = None) -> AgentResult:
                     raise
                 fam = {"interne", "externe", "reglementaire", "mixte"}
                 tools = registry.schemas()
+                emit(on_event, events, type="repli", outils=len(tools))
                 resp = _chat(messages, tools, t0)
         except QuotaLLMEpuise:
             final = f"Quota du fournisseur LLM atteint (limite de débit) : pas de réponse fiable.\nRéponse courte: {ABSTENTION}"
             break
+        emit(on_event, events, type="llm", step=step + 1, pensee=(resp.content or "").strip(),
+             appels=[{"tool": c["name"], "args": c["arguments"]} for c in resp.tool_calls], conclut=not resp.tool_calls)
         if not resp.tool_calls:
             final = resp.content or ""
             break
@@ -196,8 +242,10 @@ def run(question: str, history: list[dict] | None = None) -> AgentResult:
         for c, (out, duree) in zip(resp.tool_calls, results, strict=True):
             trace.append({"step": step, "tool": c["name"], "args": c["arguments"], "output": out[:4000], "s": duree})
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": out})
+            emit(on_event, events, type="tool", step=step + 1, tool=c["name"], args=c["arguments"], output=out[:4000], s=duree)
     if final is None:
         final = f"Nombre maximal d'étapes atteint sans conclusion fiable.\nRéponse courte: {ABSTENTION}"
     final = finalize(final)  # filet de sécurité : une seule ligne « Réponse courte », canonique, en dernier
+    emit(on_event, events, type="fin", court=extract_short(final), motif=motif_fin(final))
     u = llm.usage()
-    return AgentResult(final, extract_short(final), sorted(fam), trace, round(time.time() - t0, 2), u.total, u.calls)
+    return AgentResult(final, extract_short(final), sorted(fam), trace, round(time.time() - t0, 2), u.total, u.calls, events)
