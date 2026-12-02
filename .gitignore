@@ -10,3 +10,8 @@ data/public/finess/finess_national.csv
 .claude/settings.local.json
 .pytest_cache/
 .ruff_cache/
+
+# Données récupérées et bases construites le jour J (jamais commitées)
+data/import/
+data/interne_mcp/
+data/interne_import/

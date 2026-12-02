@@ -121,6 +121,14 @@ python -m eval.eval_local                              # score au barème sur le
 AGENT_BACKEND=maison python -m eval.eval_local         # même évaluation avec la boucle maison (comparaison)
 ```
 
+Jour J, alimenter la base avec le MCP de données fourni par l'organisation (procédure détaillée dans
+[`docs/GUIDE_PAS_A_PAS.md`](docs/GUIDE_PAS_A_PAS.md)) :
+```bash
+python scripts/mcp_client.py --url <lien-mcp> outils
+python scripts/mcp_client.py --url <lien-mcp> appeler <outil> --args '{"table": "sinistres"}' --out data/import/sinistres.json
+python scripts/importer_donnees.py data/import/ --base data/interne/mutuelle.db --out data/interne_mcp/mutuelle.db
+```
+
 Test anti-codage en dur sur une base variante :
 ```bash
 python scripts/generate_internal_db.py --seed 7 --out data/interne_variante

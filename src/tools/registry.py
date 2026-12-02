@@ -70,7 +70,7 @@ CHECK_PARAMS: dict[str, dict] = {
                    "Absent = règle DELAI_NOTIFICATION_CNIL_H."),
     "jours": _num("alertes_en_retard : délai en jours. Absent = valeur de regles_metier."),
     "type_alerte": _str("alertes_en_retard : type d'alerte à filtrer (optionnel)."),
-    "pays": _arr("operations_pays_a_risque : codes pays à cibler (optionnel, sinon liste de regles_metier)."),
+    "pays": _arr("operations_pays_a_risque : codes pays ISO à cibler. Absent = liste par défaut codée, signalée dans origine_parametres."),
 }
 
 # Rappels réutilisés dans plusieurs descriptions.
@@ -115,7 +115,8 @@ TOOLS: dict[str, Tool] = {
         "QUAND : en priorité pour NIR invalides, contrats résiliés encore prélevés, sinistres sans justificatif valide, "
         "violations notifiées hors délai, doublons, orphelins, chronologie, formats. "
         "RENVOIE : {check, count, ids (tronqués), sql, params} ; certains contrôles ajoutent des champs "
-        "(ex. non_notifiees pour violations_hors_delai).",
+        "(ex. non_notifiees pour violations_hors_delai). PIÈGE : origine_parametres dit d'où vient chaque seuil ; "
+        "si c'est une VALEUR DE SECOURS ou une LISTE PAR DÉFAUT, le dire dans la réponse.",
         {"name": _str("Nom exact du contrôle.", CHECK_NAMES),  # [BP-4] plus besoin d'appeler list_checks d'abord
          "params": {"type": "object", "properties": CHECK_PARAMS,  # [BP-3][BP-5] objet typé au lieu d'un « object » vide
                     "description": "Uniquement les paramètres du contrôle choisi. Ex. {'heures': 72} ou {'seuil': 200}."}},

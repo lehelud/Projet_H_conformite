@@ -20,6 +20,19 @@ def _regle(code: str, default: float | None = None) -> float | None:
     return float(v) if v is not None else default
 
 
+def _seuil(valeur: float | None, code: str, secours: float) -> tuple[float, str]:
+    """Seuil d'un contrôle et SON ORIGINE (règle « une autre base » : rien ne doit être pris en dur sans le dire).
+
+    Priorité : valeur de la question > table regles_metier > valeur de secours codée, signalée comme telle pour que
+    l'agent le mentionne ou s'abstienne (sur une base enrichie, la règle peut manquer)."""
+    if valeur is not None:
+        return valeur, "fourni par la question"
+    v = _regle(code)
+    if v is not None:
+        return v, f"regles_metier.{code}"
+    return secours, f"VALEUR DE SECOURS codée ({code} absent de regles_metier) : le signaler, s'abstenir en cas de doute"
+
+
 def _result(name: str, ids: list[str], sql: str, **params) -> dict:
     return {"check": name, **db.ids_payload(ids), "sql": sql.strip(), "params": params}
 
@@ -121,11 +134,13 @@ def contrats_resilies_preleves(depuis: str | None = None) -> dict:
 
 def sinistres_sans_justificatif(seuil: float | None = None, statut: str | None = None) -> dict:
     """Sinistres dont le montant demandé >= seuil et sans AUCUN justificatif valide."""
-    seuil = seuil if seuil is not None else _regle("SEUIL_JUSTIFICATIF_EUR", 0)
+    seuil, origine = _seuil(seuil, "SEUIL_JUSTIFICATIF_EUR", 0)
     sql = """SELECT s.id_sinistre AS id FROM sinistres s
              WHERE s.montant_demande >= :seuil AND (:statut IS NULL OR s.statut = :statut)
              AND NOT EXISTS (SELECT 1 FROM justificatifs j WHERE j.id_sinistre = s.id_sinistre AND j.valide = 1)"""
-    return _result("sinistres_sans_justificatif", [r["id"] for r in db.query(sql, {"seuil": seuil, "statut": statut})], sql, seuil=seuil, statut=statut)
+    res = _result("sinistres_sans_justificatif", [r["id"] for r in db.query(sql, {"seuil": seuil, "statut": statut})], sql, seuil=seuil, statut=statut)
+    res["origine_parametres"] = {"seuil": origine}
+    return res
 
 
 def soins_hors_garantie() -> dict:
@@ -145,7 +160,7 @@ def finess_inconnus() -> dict:
 
 def violations_hors_delai(heures: float | None = None) -> dict:
     """Violations notifiées à la CNIL au-delà du délai (défaut : règle DELAI_NOTIFICATION_CNIL_H) ou jamais notifiées."""
-    heures = heures if heures is not None else _regle("DELAI_NOTIFICATION_CNIL_H", 72)
+    heures, origine = _seuil(heures, "DELAI_NOTIFICATION_CNIL_H", 72)
     sql = "SELECT id_violation, date_heure_constat, date_heure_notification_cnil FROM violations_donnees"
     late, never = [], []
     for r in db.query(sql):
@@ -156,6 +171,7 @@ def violations_hors_delai(heures: float | None = None) -> dict:
             late.append(r["id_violation"])
     res = _result("violations_hors_delai", late, sql, heures=heures)
     res["non_notifiees"] = never
+    res["origine_parametres"] = {"heures": origine}
     return res
 
 
@@ -166,25 +182,33 @@ def alertes_cloturees_sans_justification() -> dict:
 
 def alertes_en_retard(jours: float | None = None, type_alerte: str | None = None) -> dict:
     """Alertes encore ouvertes depuis plus de `jours` à la date de référence de la base."""
-    jours = jours if jours is not None else _regle("DELAI_TRAITEMENT_ALERTE_J", 30)
+    jours, origine = _seuil(jours, "DELAI_TRAITEMENT_ALERTE_J", 30)
     ref = db.date_reference()
     sql = """SELECT id_alerte AS id FROM alertes WHERE statut = 'ouverte'
              AND julianday(:ref) - julianday(date_creation) > :jours AND (:type IS NULL OR type_alerte = :type)"""
-    return _result("alertes_en_retard", [r["id"] for r in db.query(sql, {"ref": ref, "jours": jours, "type": type_alerte})], sql, jours=jours, date_reference=ref)
+    res = _result("alertes_en_retard", [r["id"] for r in db.query(sql, {"ref": ref, "jours": jours, "type": type_alerte})], sql, jours=jours, date_reference=ref)
+    res["origine_parametres"] = {"jours": origine}
+    return res
 
 
 def operations_especes(seuil: float | None = None) -> dict:
-    seuil = seuil if seuil is not None else _regle("SEUIL_ESPECES_ALERTE_EUR", 1000)
+    seuil, origine = _seuil(seuil, "SEUIL_ESPECES_ALERTE_EUR", 1000)
     sql = "SELECT id_operation AS id FROM operations_financieres WHERE type_operation = 'especes' AND montant >= :seuil"
-    return _result("operations_especes", [r["id"] for r in db.query(sql, {"seuil": seuil})], sql, seuil=seuil)
+    res = _result("operations_especes", [r["id"] for r in db.query(sql, {"seuil": seuil})], sql, seuil=seuil)
+    res["origine_parametres"] = {"seuil": origine}
+    return res
 
 
 def operations_pays_a_risque(pays: list[str] | None = None) -> dict:
     """Opérations avec une contrepartie dans un pays à risque (liste à confirmer : GAFI / UE à jour)."""
+    origine = "fourni par la question" if pays else ("LISTE PAR DÉFAUT codée (aucune règle dans regles_metier) : "
+                                                     "à confirmer avec la liste GAFI / UE à jour, le signaler dans la réponse")
     pays = pays or ["IR", "KP", "MM"]
     ph = ",".join("?" * len(pays))
     sql = f"SELECT id_operation AS id FROM operations_financieres WHERE pays_contrepartie IN ({ph})"
-    return _result("operations_pays_a_risque", [r["id"] for r in db.query(sql, tuple(pays))], sql, pays=pays)
+    res = _result("operations_pays_a_risque", [r["id"] for r in db.query(sql, tuple(pays))], sql, pays=pays)
+    res["origine_parametres"] = {"pays": origine}
+    return res
 
 
 # ----------------------------------------------------------------------------- registre
