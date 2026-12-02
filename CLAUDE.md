@@ -106,6 +106,9 @@ python scripts/generate_internal_db.py --seed 7 --out data/interne_variante   # 
 python -m eval.eval_local --db data/interne_variante/mutuelle.db             # test anti-codage en dur
 python scripts/fetch_public_data.py       # vrais textes + FINESS national (nécessite Internet)
 python scripts/build_corpus.py            # reconstruit le corpus après fetch
+python scripts/mcp_client.py --url <lien> outils            # jour J : explorer le MCP de données
+python scripts/importer_donnees.py data/import/ --base data/interne/mutuelle.db --out data/interne_mcp/mutuelle.db
+                                          # nouvelle base depuis CSV/JSON/Parquet + diagnostic (src/donnees.py)
 ruff check . && ruff format .
 ```
 
@@ -136,6 +139,7 @@ ruff check . && ruff format .
 - **Homonymes** : deux entreprises clientes ont la même raison sociale ; Sirene renvoie plusieurs résultats → SIREN ou abstention.
 - **Questions sans réponse** (donnée absente, article inexistant) → abstention.
 - **Seuils** : celui de la question prime ; sinon `regles_metier`. « Au-delà de 72 h » = strictement supérieur.
+  Si la règle manque, le contrôle prend une valeur de secours et le signale dans `origine_parametres` : le dire, ou s'abstenir.
 - **Fiches repères** (`officiel: false`) : utiles pour router, mais signaler que ce n'est pas le texte officiel.
 
 ## 9. Répartition par rôle (où travailler)

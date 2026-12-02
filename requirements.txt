@@ -12,4 +12,5 @@ polars>=1.0
 streamlit>=1.38
 langchain>=1.5
 langgraph>=1.2
+mcp>=2.3
 pytest>=8

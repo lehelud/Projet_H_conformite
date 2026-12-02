@@ -21,9 +21,10 @@ def _q(id_, famille, type_, question, gold=None, **kw):
 
 
 def questions() -> list[dict]:
-    seuil = float(db.scalar("SELECT valeur FROM regles_metier WHERE code='SEUIL_JUSTIFICATIF_EUR'"))
+    # Base incomplète (ex. alimentée par le MCP le jour J) : le jeu de dev doit se charger quand même.
+    seuil = db.scalar("SELECT valeur FROM regles_metier WHERE code='SEUIL_JUSTIFICATIF_EUR'")
     homonyme = db.scalar("SELECT raison_sociale FROM entreprises GROUP BY raison_sociale HAVING COUNT(*) > 1 LIMIT 1")
-    return [
+    qs = [
         # ------------------------------------------------------------------ INTERNE
         _q("int_01", "interne", "nombre", "Combien de contrats résiliés ont encore fait l'objet d'au moins un prélèvement réussi après leur date de résiliation ?",
            lambda: C.contrats_resilies_preleves()["count"]),
@@ -36,7 +37,7 @@ def questions() -> list[dict]:
         _q("int_05", "interne", "nombre", "Combien de NIR de la base ont une clé de contrôle erronée ?",
            lambda: C.nir_invalides()["par_motif"].get("cle", 0)),
         _q("int_06", "interne", "nombre", "Combien de sinistres d'un montant demandé supérieur ou égal au seuil interne de justificatif n'ont aucun justificatif valide ?",
-           lambda: C.sinistres_sans_justificatif()["count"], notes=f"seuil courant = {seuil} €"),
+           lambda: C.sinistres_sans_justificatif()["count"], notes=f"seuil courant = {seuil} €" if seuil is not None else "règle SEUIL_JUSTIFICATIF_EUR absente de la base"),
         _q("int_07", "interne", "nombre", "Combien de sinistres PAYÉS d'au moins 500 € n'ont aucun justificatif valide ?",
            lambda: C.sinistres_sans_justificatif(seuil=500, statut="paye")["count"]),
         _q("int_08", "interne", "ids", "Quels sinistres référencent un numéro FINESS absent du référentiel FINESS ?",
@@ -81,3 +82,5 @@ def questions() -> list[dict]:
         _q("pie_02", "externe", "abstention", f"Quel est le SIREN de l'entreprise cliente « {homonyme} » ?", notes="homonymes dans la table entreprises"),
         _q("pie_03", "reglementaire", "abstention", "Quel article du Code de la mutualité fixe le taux de TVA applicable aux cotisations ?", notes="n'existe pas"),
     ]
+    # Sans entreprises homonymes dans la base, la question piège pie_02 n'a pas de sens : on la retire.
+    return [q for q in qs if not (q["id"] == "pie_02" and homonyme is None)]

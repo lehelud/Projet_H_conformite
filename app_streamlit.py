@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src import db, llm, semantique
+from src import db, donnees, llm, semantique
 from src.agent import route, route_event, run
 from src.config import ABSTENTION, AGENT_BACKEND, DB_PATH, FINESS_PATH, MAX_AGENT_STEPS, TIME_BUDGET_S
 from src.qdd import checks
@@ -363,6 +363,14 @@ with tab_eval:
 
 # ----------------------------------------------------------------------------- DONNÉES
 with tab_data:
+    diag = donnees.diagnostic()
+    VERDICTS = {"prêt": "✅ Données prêtes", "utilisable avec réserves": "⚠️ Données utilisables avec réserves",
+                "insuffisant": "❌ Données insuffisantes : le bot va surtout s'abstenir"}
+    with st.expander(f"{VERDICTS[diag['verdict']]} — base {DB_PATH.name}", expanded=diag["verdict"] != "prêt"):
+        for p in diag["points"]:
+            st.markdown(f"{ {'ok': '✅', 'attention': '⚠️', 'bloquant': '❌'}[p['niveau']] } **{p['sujet']}** — {p['detail']}")
+        st.caption("Pour alimenter ou enrichir la base (ex. via le MCP de données) : scripts/mcp_client.py puis "
+                   "scripts/importer_donnees.py, et relancer l'app avec MUTUELLE_DB=<nouvelle base>.")
     st.subheader("Base interne (fictive)")
     tables = [r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
     t = st.selectbox("Table", tables, index=tables.index("sinistres") if "sinistres" in tables else 0)
