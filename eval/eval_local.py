@@ -49,39 +49,129 @@ def f1(pred: set[str], gold: set[str]) -> float:
     return 0.0 if tp == 0 else 2 * tp / (len(pred) + len(gold))
 
 
-def judge_text(question: str, answer: str, gold: str, mots_cles: list[str]) -> bool:
+def judge_text(question: str, answer: str, gold: str, mots_cles: list[str]) -> tuple[bool, str]:
+    """Réponse rédigée : juge LLM strict (OUI/NON) ; sans LLM, tous les mots-clés attendus doivent être présents."""
     from src import llm
 
     if llm.BACKEND != "mock":
         r = llm.chat([{"role": "system", "content": "Tu es un correcteur strict. Réponds uniquement OUI ou NON."},
                       {"role": "user", "content": f"Question : {question}\nRéponse attendue : {gold}\nRéponse du candidat : {answer}\n"
                                                   "La réponse du candidat est-elle correcte et compatible avec la réponse attendue ?"}])
-        return norm(r.content or "").startswith("oui")
-    return all(norm(k) in norm(answer) for k in mots_cles)
+        verdict = norm(r.content or "")
+        return verdict.startswith("oui"), f"juge LLM (correcteur strict) : « {(r.content or '').strip()[:20]} »"
+    manquants = [k for k in mots_cles if norm(k) not in norm(answer)]
+    if not mots_cles:
+        return False, "pas de juge LLM (mode mock) ni de mots-clés attendus : impossible de valider"
+    if manquants:
+        return False, "mode sans LLM : mots-clés attendus absents de la réponse : " + ", ".join(f"« {k} »" for k in manquants)
+    return True, "mode sans LLM : tous les mots-clés attendus sont présents (" + ", ".join(f"« {k} »" for k in mots_cles) + ")"
+
+
+TYPES = {
+    "nombre": "un nombre, comparé à la valeur attendue (à la tolérance près)",
+    "ids": "une liste d'identifiants, notée par le F1 (précision × rappel)",
+    "exact": "une valeur exacte (SIREN, code…), comparée après normalisation",
+    "texte": "une réponse rédigée, jugée sur le fond",
+    "abstention": "une question piège : la bonne réponse est de s'abstenir",
+    "live": "une question qui dépend d'une API en direct : non notée automatiquement",
+    "libre": "une question libre sans réponse attendue : seules la forme et les preuves sont vérifiées",
+}
+
+
+def _etape(titre: str, ok: bool | None, detail: str) -> dict:
+    return {"etape": titre, "ok": ok, "detail": detail}
+
+
+def explain(q: dict, short: str, full: str, tools: list[str] | None = None) -> dict:
+    """Vérifie une réponse et EXPLIQUE chaque étape. La note renvoyée est celle du barème (source unique : score())."""
+    t, etapes = q["type"], []
+    a_ligne = bool(re.search(r"r[ée]ponse\s+courte\s*:", full or "", re.IGNORECASE))
+    etapes.append(_etape("1. Format", a_ligne and bool(short),
+                         f"la réponse se termine par « Réponse courte: … » ; valeur lue : « {short} »" if a_ligne and short
+                         else "pas de ligne « Réponse courte: … » exploitable : le correcteur ne lit rien"))
+    if tools is not None:
+        etapes.append(_etape("2. Preuves", bool(tools) or t == "abstention",
+                             f"{len(tools)} appel(s) d'outil : " + ", ".join(dict.fromkeys(tools)) if tools
+                             else "aucun outil appelé : la réponse ne repose sur aucune donnée vérifiée"))
+    attendu = q.get("gold")
+    origine = q.get("origine_gold") or ("fournie par l'utilisateur" if q.get("libre") else "valeur du jeu de dev")
+    etapes.append(_etape("3. Réponse attendue", None,
+                         f"type : {TYPES.get(t, t)}" + ("" if t in ("abstention", "live", "libre") else f" ; attendu : « {str(attendu)[:200]} » ({origine})")
+                         + (f" ; {q['notes']}" if q.get("notes") else "") + (f" ; source : {q['source']}" if q.get("source") else "")))
+
+    def fin(points: float | None, ok: bool | None, detail: str, verdict: str) -> dict:
+        etapes.append(_etape("4. Comparaison", ok, detail))
+        etapes.append(_etape("5. Verdict", ok, verdict))
+        return {"points": points, "etapes": etapes}
+
+    abst = is_abstention(short)
+    if t == "libre":
+        return fin(None, None, "aucune réponse attendue fournie" + (" ; le bot s'est abstenu" if abst else ""),
+                   "non notée : indiquez la réponse attendue pour obtenir un verdict au barème")
+    if t == "live":
+        return fin(None, None, "dépend d'une source publique interrogée en direct : la réponse change avec le temps",
+                   "non notée : à relire à la main avec les preuves")
+    if abst:
+        if t == "abstention":
+            return fin(1.0, True, "le bot s'est abstenu, ce qui est attendu sur cette question piège",
+                       "+1 : bon réflexe, mieux vaut s'abstenir qu'inventer")
+        return fin(0.0, None, "le bot s'est abstenu alors qu'une réponse existait",
+                   "0 : pas de pénalité, mais un point manqué (outil manquant, routage, budget de temps ?)")
+    if t == "abstention":
+        return fin(-0.25, False, "le bot a répondu alors que la question est un piège (donnée absente, homonymes, article inexistant)",
+                   "−0,25 : réponse inventée ou non départagée, il fallait s'abstenir")
+    g = attendu
+    if t == "nombre":
+        v, tol = parse_number(short), q.get("tol", 1e-9)
+        if v is None:
+            return fin(-0.25, False, "aucun nombre lisible dans la réponse courte", "−0,25 : réponse fausse")
+        ecart = abs(v - float(g))
+        ok = ecart <= tol + 1e-9
+        return fin(1.0 if ok else -0.25, ok,
+                   f"nombre lu {v:g} ; attendu {float(g):g} ; écart {ecart:g} " + ("≤" if ok else ">")
+                   + f" tolérance {tol:g}" if tol >= 1e-6 else f"nombre lu {v:g} ; attendu {float(g):g} ; "
+                   + ("identiques" if ok else f"écart {ecart:g}, aucune tolérance"),
+                   "+1 : valeur exacte" if ok else "−0,25 : valeur différente de l'attendu")
+    if t == "ids":
+        pred, gold = set(re.findall(r"[A-Z]{1,2}\d{3,7}", short)), set(g)
+        tp, fp, fn = pred & gold, pred - gold, gold - pred
+        p = len(tp) / len(pred) if pred else 0.0
+        r_ = len(tp) / len(gold) if gold else 0.0
+        s = f1(pred, gold)
+        detail = (f"{len(pred)} identifiant(s) lus, {len(gold)} attendus : {len(tp)} justes, {len(fp)} en trop, {len(fn)} oubliés ; "
+                  f"précision {p:.2f}, rappel {r_:.2f}, F1 {s:.2f}"
+                  + (f" ; en trop : {', '.join(sorted(fp)[:5])}" if fp else "") + (f" ; oubliés : {', '.join(sorted(fn)[:5])}" if fn else ""))
+        return fin(s if s > 0 else -0.25, s == 1.0 if s > 0 else False, detail,
+                   f"+{s:.2f} : crédit partiel au F1" if 0 < s < 1 else ("+1 : liste exacte" if s == 1 else "−0,25 : aucun identifiant juste"))
+    if t == "exact":
+        ok = norm(g) in norm(short).replace(" ", "")
+        return fin(1.0 if ok else -0.25, ok, f"« {g} » " + ("trouvé" if ok else "absent") + " dans la réponse courte normalisée",
+                   "+1 : valeur exacte" if ok else "−0,25 : valeur différente")
+    if t == "texte":
+        ok, comment = judge_text(q["question"], full, g, q.get("mots_cles", []))
+        return fin(1.0 if ok else -0.25, ok, comment, "+1 : réponse correcte sur le fond" if ok else "−0,25 : réponse jugée incorrecte")
+    raise ValueError(t)
 
 
 def score(q: dict, short: str, full: str) -> float | None:
-    t = q["type"]
-    if t == "live":
-        return None
-    if is_abstention(short):
-        return 1.0 if t == "abstention" else 0.0
-    if t == "abstention":
-        return -0.25
-    g = q["gold"]
-    if t == "nombre":
-        v = parse_number(short)
-        ok = v is not None and abs(v - float(g)) <= q.get("tol", 1e-9) + 1e-9
-        return 1.0 if ok else -0.25
-    if t == "ids":
-        pred = set(re.findall(r"[A-Z]{1,2}\d{3,7}", short))
-        s = f1(pred, set(g))
-        return s if s > 0 else -0.25
-    if t == "exact":
-        return 1.0 if norm(g) in norm(short).replace(" ", "") else -0.25
-    if t == "texte":
-        return 1.0 if judge_text(q["question"], full, g, q.get("mots_cles", [])) else -0.25
-    raise ValueError(t)
+    return explain(q, short, full)["points"]
+
+
+def origine_gold(fn, famille: str = "") -> str:
+    """Comment la réponse attendue est calculée : le code de la fonction gold (lu dans eval/questions.py)."""
+    import inspect
+
+    try:
+        src = " ".join(inspect.getsource(fn).split())
+    except (OSError, TypeError):
+        return "valeur du jeu de dev"
+    m = re.search(r"lambda:\s*(.+?)(?:,\s*(?:tol|notes|mots_cles|source)=|\),?\s*$)", src)
+    code = m.group(1).strip() if m else src
+    if code.startswith(('"', "'")) or re.fullmatch(r"-?\d+(\.\d+)?", code):
+        if famille == "reglementaire":
+            return "valeur fixe du jeu de dev : texte réglementaire stable"
+        return "valeur fixe du jeu de dev : référentiel public (FINESS) stable"
+    return f"recalculée sur la base courante par : {code}"
 
 
 def main() -> None:

@@ -119,6 +119,8 @@ ruff check . && ruff format .
   `interroge_le`, `ids`, `count`). Les erreurs sont renvoyées en `{"error": ...}`, jamais levées vers l'agent.
 - Outils **par lot** (listes) plutôt qu'unitaires ; cache disque pour les API (`data/cache/`).
 - Sorties d'outils compactes : compter en SQL, tronquer les listes (`MAX_IDS_RETURNED`), ne jamais renvoyer une table entière.
+- La note et son explication viennent d'une seule fonction : `eval/eval_local.explain()` (étapes Format, Preuves,
+  Réponse attendue, Comparaison, Verdict) ; `score()` en dépend. Ne jamais noter ailleurs.
 - Toute nouvelle question du banc d'essai a un **gold calculé par fonction** dans `eval/questions.py` (jamais une valeur
   figée sauf texte réglementaire stable), puis `python -m eval.eval_local --export data/dev_set.jsonl`.
 - Ne pas modifier la base : `src/db.py` ouvre en lecture seule et refuse tout ce qui n'est pas SELECT/WITH.
